@@ -272,11 +272,14 @@ int main(int argc, char **argv)
 
 #ifdef RRC_PACK_PULSAR
     bool loaded_from_rr = false;
+    // The game restarted itself into the launcher (it has downloaded an update): straight on, no countdown, no settings.
+    // The code that did this knows the launcher, whatever the pack underneath says.
+    bool restart_requested = rrc_pack_restart_requested();
 
     // The pack's game downloads its updates itself. What the launcher checks: that the pack's code knows the launcher at all.
     char pack_name[24];
     int pack_version = rrc_pack_read_version(pack_name, sizeof(pack_name));
-    if (pack_version < RRC_PACK_MIN_VERSION)
+    if (pack_version < RRC_PACK_MIN_VERSION && !restart_requested)
     {
         char needs_line[64];
         char found_line[64];
@@ -325,6 +328,14 @@ int main(int argc, char **argv)
 
 #define INTERRUPT_TIME 5000000 /* 5 seconds */
     rrc_con_clear(true);
+
+#ifdef RRC_PACK_PULSAR
+    if (restart_requested && !first_open)
+    {
+        rrc_con_print_text_centered(_RRC_ACTION_ROW, "Restarting " RRC_PACK_NAME "...");
+        goto interrupt_loop_end;
+    }
+#endif
 
     if (!first_open)
     {

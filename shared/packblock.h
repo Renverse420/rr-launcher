@@ -32,6 +32,9 @@
 /* Raised when the block, runtime-ext's addresses or its SD functions change in a way the pack's code has to know. */
 #define RRC_PACK_BLOCK_VERSION 1
 
+/* This start of the game was asked for by the game itself (it left the restart note): its restart has worked */
+#define RRC_PACK_FLAG_RESTARTED 1
+
 struct rrc_pack_block
 {
     u32 magic;
@@ -39,8 +42,14 @@ struct rrc_pack_block
     /* Folder of the save file (rksys.dat) on the SD card, as the XML's <savegame external> gives it with its
        variables filled in: "/riivolution/save/RetroWFC_NoVR/RMCP". NULL: the console's own save. */
     const char *save_folder;
-    u32 flags; /* none yet */
-    u32 reserved[4];
+    u32 flags; /* RRC_PACK_FLAG_... */
+    /* For a restart by the game itself (after it has downloaded an update): the launcher's own program on the SD card,
+       "/apps/LuminousLauncher/boot.dol", which the game loads and starts in its own place, and the file it leaves first
+       so that the launcher starts the game again without waiting. NULL in a launcher from before 0.9.1 (the fields were
+       reserved and zero): the game then asks the player to restart by hand. */
+    const char *launcher_dol;
+    const char *restart_note;
+    u32 reserved[2];
 };
 
 #endif

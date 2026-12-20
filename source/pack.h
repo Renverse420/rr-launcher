@@ -31,6 +31,14 @@
 */
 int rrc_pack_read_version(char *name, int name_size);
 
+/*
+    Whether the game restarted itself into the launcher (it leaves RRC_PACK_RESTART_NOTE first): true once, the note is deleted.
+    The launcher then starts the game again without its countdown.
+*/
+bool rrc_pack_restart_requested(void);
+/* What it answered, for the block that the game is given (loader.c) */
+extern bool rrc_pack_is_restart;
+
 /* Fills in Riivolution's variables of an external path: {$__gameid} (RMC), {$__region} (P), {$__maker} (01). */
 void rrc_pack_resolve_path(const char *in, char *out, int out_size);
 

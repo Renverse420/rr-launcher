@@ -26,6 +26,7 @@ Changes to the original (2026-12-20), all behind `RRC_PACK_PULSAR` or a pack's o
 - No updater, no network: such a pack's game downloads its updates itself. `curl`, `mbedtls`, `libzip` and `libwiisocket` are not linked.
 - The launcher refuses a pack whose `Binaries/Version.txt` is older than the first one that knows the launcher (`RRC_PACK_MIN_VERSION`), with a way past it.
 - A `Loader.pul` in the launcher's own folder is used in place of the pack's (a pack can bring one that finds its downloaded updates on the SD card without Riivolution).
+- The game can restart itself through the launcher (0.9.1): the block names the launcher's own `boot.dol` on the card, the game loads and starts it in its own place after leaving a note (`RRC_PACK_RESTART_NOTE`), and the launcher then starts the game again without its countdown and tells it so (`RRC_PACK_FLAG_RESTARTED`).
 - runtime-ext's table of SD card functions has a 13th entry, `unlink` (all builds; Retro Rewind's code uses the first twelve).
 - **NTSC-K** (all builds): `runtime-ext/linker-K.ld` and the Korean disc's addresses in `source/loader/loader_addrs.h`.
 - **Newer devkitPro** (all builds; found with devkitPPC r48 / libogc 3.2.1):
@@ -34,6 +35,7 @@ Changes to the original (2026-12-20), all behind `RRC_PACK_PULSAR` or a pack's o
   - `source/gui.c`: libogc 3's `CON_Init` takes the console's right and bottom edge where libogc 2 took its width and height.
   - The Retro Rewind build itself does not link against libogc 3 yet (its network libraries were made for libogc 2).
 - Pack mode only: when `IOS_ReloadIOS(37)` fails (an emulator without system software installed), IOS 36 is tried and then the launcher goes on with the IOS it has.
+- `runtime-ext/Makefile`: the objects depend on the shared headers (a changed `version.h` left an old runtime-ext behind, which the launcher then refused).
 - `build.sh` builds on Windows from Git Bash with devkitPro's packages unpacked in `C:\devkitPro` (no installer, no msys2).
 
 ### Building for a pack

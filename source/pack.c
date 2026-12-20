@@ -23,6 +23,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 int rrc_pack_read_version(char *name, int name_size)
 {
@@ -62,6 +63,19 @@ int rrc_pack_read_version(char *name, int name_size)
         snprintf(name, name_size, "Beta %d", number);
 
     return number;
+}
+
+bool rrc_pack_is_restart = false;
+
+bool rrc_pack_restart_requested(void)
+{
+    FILE *note = fopen(RRC_PACK_RESTART_NOTE, "r");
+    if (!note)
+        return false;
+    fclose(note);
+    remove(RRC_PACK_RESTART_NOTE);
+    rrc_pack_is_restart = true;
+    return true;
 }
 
 void rrc_pack_resolve_path(const char *in, char *out, int out_size)

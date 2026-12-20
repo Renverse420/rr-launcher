@@ -45,6 +45,7 @@
 #include "../versionutils.h"
 #include <bitflags.h>
 #include <packblock.h>
+#include "../pack.h"
 
 bool rrc_signature_written()
 {
@@ -226,6 +227,17 @@ void rrc_loader_load(struct rrc_dol *dol, struct rrc_settingsfile *settings, voi
     res = rrc_riivo_patch_loader_parse(settings, &mem1_hi, &mem2_hi, dol, &riivo_out);
     rrc_result_error_check_error_fatal(res);
 
+#ifdef RRC_PACK_PULSAR
+    // Texts for the game (packblock.h) have to lie above the game's memory, like the patch tables: this program's own
+    // memory, its string constants included, is the game's in a moment.
+    static const char app_dol[] = RRC_PACK_APP_DOL;
+    static const char restart_note[] = RRC_PACK_RESTART_NOTE;
+    mem1_hi -= sizeof(app_dol);
+    const char *block_launcher_dol = memcpy((void *)mem1_hi, app_dol, sizeof(app_dol));
+    mem1_hi -= sizeof(restart_note);
+    const char *block_restart_note = memcpy((void *)mem1_hi, restart_note, sizeof(restart_note));
+#endif
+
     rrc_con_update("Patch DVD Functions", 85);
     patch_dvd_functions(dol, region);
     res = rrc_binary_load_pulsar_loader(dol, riivo_out.loader_pul_dest);
@@ -307,6 +319,9 @@ void rrc_loader_load(struct rrc_dol *dol, struct rrc_settingsfile *settings, voi
     pack_block->magic = RRC_PACK_BLOCK_MAGIC;
     pack_block->version = RRC_PACK_BLOCK_VERSION;
     pack_block->save_folder = riivo_out.save_folder;
+    pack_block->flags = rrc_pack_is_restart ? RRC_PACK_FLAG_RESTARTED : 0;
+    pack_block->launcher_dol = block_launcher_dol;
+    pack_block->restart_note = block_restart_note;
     rrc_invalidate_cache((void *)pack_block, sizeof(struct rrc_pack_block));
 #endif
 

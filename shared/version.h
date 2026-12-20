@@ -22,7 +22,7 @@
 
 #define _RRC_INTERNAL_VERSION_MAJOR 0
 #define _RRC_INTERNAL_VERSION_MINOR 9
-#define _RRC_INTERNAL_VERSION_PATCH 0
+#define _RRC_INTERNAL_VERSION_PATCH 1
 
 #define RRC_INTERNAL_VERSION ((struct rrc_version){.major = _RRC_INTERNAL_VERSION_MAJOR, \
                                                    .minor = _RRC_INTERNAL_VERSION_MINOR, \

@@ -54,12 +54,16 @@ runtime-ext-%.elf: $(OFILES)
 # Append -Tlinker-%.ld onto LDFLAGS so each region uses the correct linker script
 	@$(LD) $(LDFLAGS),-Tlinker-$*.ld -o $@
 
-build/shared/%.o: ../shared/%.c
+# The headers of both programs: a changed version.h or packblock.h must rebuild these objects too (the launcher refuses a
+# runtime-ext of another version)
+HEADERS := $(wildcard ../shared/*.h source/*.h)
+
+build/shared/%.o: ../shared/%.c $(HEADERS)
 	@echo "$<"
 	@mkdir -p $(dir $@)
 	@$(CC) $(CFLAGS) $< -c -o $@
 
-build/%.o: %.c
+build/%.o: %.c $(HEADERS)
 	@echo "$<"
 	@mkdir -p $(dir $@)
 	@$(CC) $(CFLAGS) $< -c -o $@

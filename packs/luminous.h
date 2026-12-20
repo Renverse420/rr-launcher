@@ -27,10 +27,15 @@
 /* Binaries/Version.txt: the beta's number on its first line, its name ("Beta 124") on the second.
    Older betas' code doesn't know the launcher and crashes at its first file lookup. */
 #define RRC_PACK_VERSION_FILE "/" RRC_RETRO_REWIND_BASE_DIR "/Binaries/Version.txt"
-#define RRC_PACK_MIN_VERSION 125
+#define RRC_PACK_MIN_VERSION 126
 
 /* Loader.pul is written to 0x80004000, where there is room up to the game's first function */
 #define RRC_PACK_LOADER_MAX 0x1F34
+
+/* For the game's own restart (shared/packblock.h): where the release puts this program (packs/luminous.mk's PACK_APP_DIR),
+   and the note the game leaves for it */
+#define RRC_PACK_APP_DOL "/apps/LuminousLauncher/boot.dol"
+#define RRC_PACK_RESTART_NOTE "/" RRC_RETRO_REWIND_CHANNEL_DIR "/.restart"
 
 #define RRC_PACK_BANNER "../packs/luminous/banner4_3.png"
 
