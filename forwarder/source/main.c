@@ -36,7 +36,7 @@
 #include <sdcard/wiisd_io.h>
 #include <ogc/machine/processor.h>
 
-#define PROGRAM_ADDRESS 0x80A00000 /* the file is read to here: far above this program and the one it becomes */
+#define PROGRAM_ADDRESS 0x80A00000 /* the file is read to here: below this program (linked at 0x81000000), above the one it becomes */
 #define PROGRAM_MAX 0x200000
 #define PROGRAM_LOWEST 0x80003400 /* where homebrew programs begin */
 #define PROGRAM_HIGHEST 0x808F0000
