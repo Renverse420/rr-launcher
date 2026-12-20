@@ -250,6 +250,11 @@ static bool take_banner(IMGCTX ctx)
         u8 *pixels = malloc(prop.imgWidth * prop.imgHeight * VI_DISPLAY_PIX_SZ);
         if (pixels != NULL && PNGU_DecodeToYCbYCr(ctx, prop.imgWidth, prop.imgHeight, pixels, 0) == PNGU_OK)
         {
+#ifdef RRC_PACK_UI
+            /* (the decoder uses all values from 0 to 255; a TV's black is 16 and its white 235, as in ui.c's colours) */
+            for (u32 i = 0; i < prop.imgWidth * prop.imgHeight * VI_DISPLAY_PIX_SZ; i++)
+                pixels[i] = i & 1 ? 128 + (((pixels[i] - 128) * 224) >> 8) : 16 + ((pixels[i] * 219) >> 8);
+#endif
             free(banner_pixels);
             banner_pixels = pixels;
             banner_height = prop.imgHeight;
@@ -263,9 +268,25 @@ static bool take_banner(IMGCTX ctx)
     return taken;
 }
 
+#ifdef RRC_PACK_UI
+const u8 *rrc_gui_get_banner(void)
+{
+    return banner_height >= 480 ? banner_pixels : NULL;
+}
+
+bool rrc_gui_is_wide(void)
+{
+    return is_wide_screen();
+}
+#endif
+
 /* The kept banner onto a screen; `around_console': everything but the console's own rectangle, whose text stays */
 static void draw_banner(void *xfb, bool around_console)
 {
+#ifdef RRC_PACK_UI
+    /* (the drawn screen puts it under whatever it shows next) */
+    return;
+#endif
     GXRModeObj *rmode = rrc_gui_get_video_mode();
     if (banner_pixels == NULL || rmode->fbWidth < _RRC_GUI_BANNER_WIDTH)
         return;

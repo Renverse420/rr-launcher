@@ -33,6 +33,7 @@
 #include "prompt.h"
 #include "pack.h"
 #include "pad.h"
+#include "ui.h"
 #include <riivo.h>
 #include <stdio.h>
 #include <string.h>
@@ -40,6 +41,119 @@
 #include <errno.h>
 #include <mxml.h>
 #include <gccore.h>
+
+#ifdef RRC_PACK_UI
+
+/*
+    The same menu on the drawn screen (ui.c). "Save changes" is gone: the save folder that is chosen when the menu is left is kept.
+*/
+enum pack_entry
+{
+    ENTRY_LAUNCH,
+    ENTRY_SAVE_FOLDER,
+    ENTRY_EXIT,
+    ENTRY_COUNT
+};
+
+enum rrc_settings_result rrc_settings_display(void *xfb, struct rrc_settingsfile *stored_settings, struct rrc_result *result)
+{
+    *result = rrc_result_success;
+
+    FILE *xml_file = fopen(RRC_RIIVO_XML_PATH, "r");
+    if (!xml_file)
+    {
+        *result = rrc_result_create_error_errno(errno, "Failed to open " RRC_RIIVO_XML_PATH);
+        return RRC_SETTINGS_ERROR;
+    }
+    mxml_node_t *xml_top = mxmlLoadFile(NULL, xml_file, NULL);
+    fclose(xml_file);
+
+    u32 choice_count = xml_top != NULL ? rrc_pack_choice_count(xml_top) : 0;
+    if (choice_count == 0)
+    {
+        if (xml_top != NULL)
+            mxmlDelete(xml_top);
+        *result = rrc_result_create_error_corrupted_rr_xml("no option \"" RRC_PACK_OPTION "\" with choices in the xml");
+        return RRC_SETTINGS_ERROR;
+    }
+    if (stored_settings->save_choice >= choice_count)
+    {
+        stored_settings->save_choice = RRC_SETTINGSFILE_SAVE_CHOICE_DEFAULT;
+    }
+    u32 saved_choice = stored_settings->save_choice;
+
+    int selected = ENTRY_LAUNCH;
+    enum rrc_settings_result outcome = RRC_SETTINGS_EXIT;
+    bool done = false;
+    while (!done)
+    {
+        mxml_node_t *choice = rrc_pack_choice(xml_top, stored_settings->save_choice);
+        const char *name = choice != NULL ? mxmlElementGetAttr(choice, "name") : NULL;
+        // where that is: Riivolution's list only has the choices' names
+        char folder[128];
+        char place[160];
+        if (rrc_pack_choice_save_folder(xml_top, choice, folder, sizeof(folder)))
+            snprintf(place, sizeof(place), "sd:%s", folder);
+        else
+            snprintf(place, sizeof(place), "The console's own save");
+        const struct rrc_ui_entry entries[ENTRY_COUNT] = {
+            [ENTRY_LAUNCH] = {"Start " RRC_PACK_NAME, NULL, NULL, "Starts the game with the save folder below."},
+            [ENTRY_SAVE_FOLDER] = {"Save folder", name != NULL ? name : "?", place, "The same choices as in Riivolution."},
+            [ENTRY_EXIT] = {"Exit", NULL, NULL, "Leaves the launcher."},
+        };
+        rrc_ui_menu(entries, ENTRY_COUNT, selected);
+
+        // Wait for a button: nothing on the screen changes until then
+        while (1)
+        {
+            usleep(RRC_WPAD_LOOP_TIMEOUT);
+            rrc_shutdown_check();
+            struct pad_state pad = rrc_pad_buttons();
+
+            if (rrc_pad_home_pressed(pad))
+            {
+                done = true;
+                break;
+            }
+            if (rrc_pad_down_pressed(pad))
+            {
+                selected = selected < ENTRY_COUNT - 1 ? selected + 1 : 0;
+                break;
+            }
+            if (rrc_pad_up_pressed(pad))
+            {
+                selected = selected > 0 ? selected - 1 : ENTRY_COUNT - 1;
+                break;
+            }
+            if (selected == ENTRY_SAVE_FOLDER && rrc_pad_left_pressed(pad))
+            {
+                stored_settings->save_choice = stored_settings->save_choice > 0 ? stored_settings->save_choice - 1 : choice_count - 1;
+                break;
+            }
+            if (selected == ENTRY_SAVE_FOLDER && (rrc_pad_right_pressed(pad) || rrc_pad_a_pressed(pad)))
+            {
+                stored_settings->save_choice = stored_settings->save_choice + 1 < choice_count ? stored_settings->save_choice + 1 : 0;
+                break;
+            }
+            if (rrc_pad_a_pressed(pad))
+            {
+                outcome = selected == ENTRY_LAUNCH ? RRC_SETTINGS_LAUNCH : RRC_SETTINGS_EXIT;
+                done = true;
+                break;
+            }
+        }
+    }
+    if (stored_settings->save_choice != saved_choice)
+    {
+        struct rrc_result res = rrc_settingsfile_store(stored_settings);
+        rrc_result_error_check_error_normal(res, xfb);
+    }
+
+    mxmlDelete(xml_top);
+    return outcome;
+}
+
+#else
 
 enum pack_entry
 {
@@ -225,5 +339,7 @@ enum rrc_settings_result rrc_settings_display(void *xfb, struct rrc_settingsfile
     mxmlDelete(xml_top);
     return outcome;
 }
+
+#endif
 
 #endif

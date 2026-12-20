@@ -305,6 +305,14 @@ void rrc_loader_start_launcher(int argc, char **argv, const char *extra)
                    SYS_GetArena1Lo(), SYS_GetArena1Hi());
 #endif
 
+#ifdef RRC_PACK_UI
+    // The new program may be longer than this one and then lies where this one's picture is. (Before the game's start
+    // rrc_gui_video_fix does this.)
+    VIDEO_SetBlack(true);
+    VIDEO_Flush();
+    VIDEO_WaitVSync();
+#endif
+
     // From here on as before the game's start: nothing of this program's is of use any more. The Wii Remotes first, as
     // main does before it starts the game: left running, their part of the system's shutdown waits for an answer that
     // can no longer come once the files below are closed.

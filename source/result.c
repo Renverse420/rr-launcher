@@ -27,6 +27,7 @@
 #include "result.h"
 #include "time.h"
 #include "console.h"
+#include "ui.h"
 
 const struct rrc_result rrc_result_success = {.err = NULL};
 
@@ -196,6 +197,11 @@ void rrc_result_error_check_error_fatal(struct rrc_result result)
     {
         return;
     }
+
+#ifdef RRC_PACK_UI
+    char *lines[] = {"The launcher can't go on.", "", rrc_result_strerror(result), (char *)result.err->context, "", "Please check your installation of " RRC_PACK_NAME "."};
+    rrc_ui_end_with_error(lines, 6, RRC_RESULT_FATAL_SPLASH_TIME_SEC);
+#endif
 
     const int origin_row = 0;
 

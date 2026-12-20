@@ -30,6 +30,7 @@
 #endif
 #include "console.h"
 #include "gui.h"
+#include "ui.h"
 #include "util.h"
 #include "version.h"
 
@@ -69,6 +70,10 @@ void rrc_con_cursor_seek_to(int row, int column)
 
 void rrc_con_update(char *action, int progress_percent)
 {
+#ifdef RRC_PACK_UI
+    rrc_ui_progress(action, progress_percent);
+    return;
+#endif
     rrc_con_set_action(action);
     rrc_con_set_progress_percent(progress_percent);
     rrc_con_print_state();
@@ -96,9 +101,27 @@ int rrc_con_centered_text_start_column(char *text)
 #ifdef RRC_PACK_PULSAR
 static bool is_version_read = false;
 
+#ifdef RRC_PACK_UI
+void rrc_con_get_version_text(char *out, int size)
+{
+    static char pack[24];
+    if (!is_version_read)
+    {
+        is_version_read = true;
+        if (rrc_pack_read_version(pack, sizeof(pack)) <= 0)
+            snprintf(pack, sizeof(pack), "No pack found");
+    }
+    struct rrc_version internal = RRC_INTERNAL_VERSION;
+    snprintf(out, size, "%s  -  Launcher %i.%i.%i", pack, internal.major, internal.minor, internal.patch);
+}
+#endif
+
 void rrc_con_refresh_version()
 {
     is_version_read = false;
+#ifdef RRC_PACK_UI
+    return;
+#endif
     rrc_con_clear_line(rrc_con_get_rows() - 2);
 }
 
@@ -243,6 +266,11 @@ void rrc_con_clear_line(int row)
 
 void rrc_con_clear(bool keep_version)
 {
+#ifdef RRC_PACK_UI
+    /* (the drawn screen has nothing to clear; without the version it is an exception that wants the console) */
+    if (keep_version)
+        return;
+#endif
     int cols, rows;
 
     CON_GetMetrics(&cols, &rows);

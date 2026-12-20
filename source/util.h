@@ -26,6 +26,7 @@
 #include <gctypes.h>
 
 #include "console.h"
+#include "ui.h"
 
 /*
     When this directive is defined and set to a value greater than 0,
@@ -50,6 +51,9 @@
 #define RRC_LWP_PRIO_IDLE 0
 #define RRC_LWP_OK 0
 
+#ifdef RRC_PACK_UI
+#define RRC_FATAL(...) rrc_ui_fatal(__VA_ARGS__);
+#else
 #define RRC_FATAL(...)          \
     do                          \
     {                           \
@@ -57,6 +61,7 @@
         usleep(RRC_EXIT_DELAY); \
         exit(1);                \
     } while (0);
+#endif
 
 #define RRC_ASSERT(condition, what)                                        \
     do                                                                     \

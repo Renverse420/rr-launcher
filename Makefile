@@ -202,6 +202,7 @@ pack-release: $(BUILD)
 	cp $(OUTPUT).dol $(RELEASE)/apps/$(PACK_APP_DIR)/boot.dol
 	cp packs/$(PACK)/meta.xml packs/$(PACK)/icon.png $(RELEASE)/apps/$(PACK_APP_DIR)/
 	cp assets/THIRD_PARTY_NOTICES.txt LICENSE $(RELEASE)/$(PACK_CHANNEL_DIR)
+	$(if $(PACK_FONT_LICENSE),cp $(PACK_FONT_LICENSE) $(RELEASE)/$(PACK_CHANNEL_DIR)/FONT_LICENSE.txt)
 
 #---------------------------------------------------------------------------------
 else

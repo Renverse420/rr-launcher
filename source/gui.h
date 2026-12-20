@@ -83,6 +83,13 @@ int rrc_gui_display_banner(void *xfb);
 void rrc_gui_load_pack_banner(void *xfb);
 #endif
 
+#ifdef RRC_PACK_UI
+/* For the drawn screen (ui.c): the picture behind everything, 640 x 480 as the screen has its pixels, NULL if there is none; and whether the console
+   is set to a 16:9 screen */
+const u8 *rrc_gui_get_banner(void);
+bool rrc_gui_is_wide(void);
+#endif
+
 /*
     Draws a progress bar into the console's row `row' (as rrc_con_cursor_seek_to counts them), over its whole width: a frame, and inside it
     `percent' of the way filled. The console's own text of that row is gone afterwards, and printing into the row wipes the bar.

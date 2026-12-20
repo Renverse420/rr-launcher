@@ -55,6 +55,7 @@
 #endif
 #include "prompt.h"
 #include "gui.h"
+#include "ui.h"
 #include "res.h"
 #include "settingsfile.h"
 #include "result.h"
@@ -110,6 +111,9 @@ int main(int argc, char **argv)
 #endif
     rrc_gui_display_con(xfb, true);
     rrc_gui_display_banner(xfb);
+#ifdef RRC_PACK_UI
+    rrc_ui_init(xfb);
+#endif
 
     init_exception_handlers();
 
@@ -376,20 +380,41 @@ int main(int argc, char **argv)
 #ifdef RRC_PACK_PULSAR
     if (restart_requested && !first_open)
     {
+#ifdef RRC_PACK_UI
+        rrc_ui_notice("Restarting " RRC_PACK_NAME "...");
+        goto interrupt_loop_end;
+#endif
         rrc_con_print_text_centered(_RRC_ACTION_ROW, "Restarting " RRC_PACK_NAME "...");
         goto interrupt_loop_end;
     }
 #endif
 
+#ifdef RRC_PACK_UI
+    s64 countdown_start = gettime();
+    int countdown_shown = -1;
+#else
     if (!first_open)
     {
         rrc_con_print_text_centered(_RRC_ACTION_ROW, "Press A to launch, or press B to load settings.");
         rrc_con_print_text_centered(_RRC_ACTION_ROW + 1, "Auto-launching in 5 seconds...");
     }
+#endif
 
     for (int i = 0; i < INTERRUPT_TIME / RRC_WPAD_LOOP_TIMEOUT; i++)
     {
         rrc_shutdown_check();
+
+#ifdef RRC_PACK_UI
+        // (the clock ends this, not the number of rounds: drawing takes time too)
+        int countdown_left = INTERRUPT_TIME / 1000 - (int)diff_msec(countdown_start, gettime());
+        if (!first_open && countdown_left <= 0)
+            break;
+        if (!first_open && countdown_left / 40 != countdown_shown)
+        {
+            countdown_shown = countdown_left / 40;
+            rrc_ui_countdown(countdown_left, INTERRUPT_TIME / 1000);
+        }
+#endif
 
         struct pad_state pad = rrc_pad_buttons();
 

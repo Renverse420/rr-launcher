@@ -30,6 +30,7 @@
 #include "util.h"
 #include "gui.h"
 #include "pad.h"
+#include "ui.h"
 
 #define _RRC_OPTIONS_W_PAD "         " /* 9 spaces between each option */
 #define _RRC_PROMPT_TEXT_FIRST_ROW 3
@@ -63,6 +64,30 @@ void _rrc_prompt_xfb_setup()
     }
 }
 
+#ifdef RRC_PACK_UI
+/* Both kinds with the drawn screen (ui.c); one button: option2 is NULL */
+static enum rrc_prompt_result ask_in_window(char **lines, int n, char *option1, char *option2, enum rrc_prompt_result option1_result, enum rrc_prompt_result option2_result)
+{
+    const char *buttons[] = {option1, option2};
+    int count = option2 != NULL ? 2 : 1;
+    int chosen = 0;
+    rrc_ui_window(lines, n, buttons, count, chosen);
+    while (1)
+    {
+        rrc_shutdown_check();
+        struct pad_state pad = rrc_pad_buttons();
+        if (count == 2 && rrc_pad_left_right_pressed(pad))
+        {
+            chosen = 1 - chosen;
+            rrc_ui_window(lines, n, buttons, count, chosen);
+        }
+        else if (rrc_pad_a_pressed(pad))
+            return chosen == 0 ? option1_result : option2_result;
+        usleep(RRC_WPAD_LOOP_TIMEOUT);
+    }
+}
+#endif
+
 enum rrc_prompt_result rrc_prompt_2_options(
     void *old_xfb,
     char **lines,
@@ -72,6 +97,9 @@ enum rrc_prompt_result rrc_prompt_2_options(
     enum rrc_prompt_result option1_result,
     enum rrc_prompt_result option2_result)
 {
+#ifdef RRC_PACK_UI
+    return ask_in_window(lines, n, option1, option2, option1_result, option2_result);
+#endif
     _rrc_prompt_xfb_setup();
 
     if (n > _RRC_PROMPT_LINES_MAX)
@@ -177,6 +205,10 @@ void rrc_prompt_1_option(void *old_xfb,
                          int n,
                          char *button)
 {
+#ifdef RRC_PACK_UI
+    ask_in_window(lines, n, button, NULL, RRC_PROMPT_RESULT_OK, RRC_PROMPT_RESULT_OK);
+    return;
+#endif
     _rrc_prompt_xfb_setup();
 
     if (n > _RRC_PROMPT_LINES_MAX)

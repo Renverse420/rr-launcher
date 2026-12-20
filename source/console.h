@@ -93,6 +93,11 @@ int rrc_con_centered_text_start_column(char *text);
 
 void rrc_con_display_version();
 
+#ifdef RRC_PACK_UI
+/* The same as one line, for the drawn screen (ui.c): "v5 Beta 31  -  Launcher 0.11.0" */
+void rrc_con_get_version_text(char *out, int size);
+#endif
+
 /* The pack's version is read from the card once and kept: after its files have changed (pack_install.c), read it again */
 void rrc_con_refresh_version();
 

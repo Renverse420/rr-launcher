@@ -30,3 +30,10 @@ banner4_3:
 banner16_9:
 	.incbin RRC_PACK_BANNER_WIDE
 #endif
+
+#ifdef RRC_PACK_UI
+	.globl rrc_ui_font
+	.balign 32
+rrc_ui_font:
+	.incbin "../assets/ui_font/ui_font.bin"
+#endif

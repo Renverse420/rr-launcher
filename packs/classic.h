@@ -34,6 +34,22 @@
 #define RRC_PACK_APP_DOL "/apps/CTGPClassicLauncher/boot.dol"
 #define RRC_PACK_RESTART_NOTE "/" RRC_RETRO_REWIND_CHANNEL_DIR "/.restart"
 
+/* Updates the game has downloaded are installed by the launcher (shared/packinstall.h, source/pack_install.c): the folder
+   the game keeps them in, and the folder inside the pack's that is the player's own and is never written to */
+#define RRC_PACK_UPDATE_DIR "/ctgpclassic/Update"
+#define RRC_PACK_INSTALL_KEEP "My Stuff"
+
+/* The game's own note that it has tried to restart itself (packs/luminous.h has more on it) */
+#define RRC_PACK_RESTART_ATTEMPT RRC_PACK_UPDATE_DIR "/Restart.pul"
+
+/* The drawn screen (source/ui.c) in place of the text console. Its colours are Classic's already: the orange of its menus */
+#define RRC_PACK_UI 1
+
+/* The picture behind it (640 x 480; packs/classic/make_screen.py makes both from the pack's own menu textures): for a 4:3 screen, and
+   drawn wider and squeezed for a console set to 16:9. The same two files in the pack's folder on the card are used in their
+   place: the look can then change with a beta. */
 #define RRC_PACK_BANNER "../packs/classic/banner4_3.png"
+#define RRC_PACK_BANNER_WIDE "../packs/classic/banner16_9.png"
+#define RRC_PACK_LOOK_DIR "/" RRC_RETRO_REWIND_BASE_DIR "/Launcher"
 
 #endif
