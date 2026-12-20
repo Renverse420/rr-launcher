@@ -283,7 +283,7 @@ int main(int argc, char **argv)
     {
         char needs_line[64];
         char found_line[64];
-        snprintf(needs_line, sizeof(needs_line), "This launcher needs " RRC_PACK_NAME " Beta %d or newer.", RRC_PACK_MIN_VERSION);
+        snprintf(needs_line, sizeof(needs_line), "This launcher needs " RRC_PACK_NAME " " RRC_PACK_BETA_NAME " %d or newer.", RRC_PACK_MIN_VERSION);
         if (pack_version > 0)
             snprintf(found_line, sizeof(found_line), "The pack on this SD card is %s.", pack_name);
         else

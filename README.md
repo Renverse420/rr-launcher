@@ -16,7 +16,7 @@ This style is heavily influenced by existing similar designs such as [YAWM ModWi
 
 ## Other Pulsar packs (this fork)
 
-This fork can also be built for a Pulsar pack other than Retro Rewind, chosen at build time: `make PACK=luminous` (Luminous Redux). Without `PACK` it builds the Retro Rewind launcher as upstream has it. It is not a product of the Retro Rewind Team; please don't bring problems with it to them.
+This fork can also be built for a Pulsar pack other than Retro Rewind, chosen at build time: `make PACK=luminous` (Luminous Redux) or `make PACK=classic` (CTGP Classic). Without `PACK` it builds the Retro Rewind launcher as upstream has it. It is not a product of the Retro Rewind Team; please don't bring problems with it to them.
 
 Changes to the original (2026-12-20), all behind `RRC_PACK_PULSAR` or a pack's own files unless noted:
 
@@ -44,7 +44,9 @@ Changes to the original (2026-12-20), all behind `RRC_PACK_PULSAR` or a pack's o
 make PACK=luminous pack-release
 ```
 
-gives `build-luminous/release`: `apps/LuminousLauncher` (for the Homebrew Channel) and `LuminousLauncher` (the runtime-ext files), both for the SD card's root, next to the pack. Only `wii-dev` and `ppc-mxml` are needed.
+gives `build-luminous/release`: `apps/LuminousLauncher` (for the Homebrew Channel) and `LuminousLauncher` (the runtime-ext files), both for the SD card's root, next to the pack. `PACK=classic` gives `build-classic/release` with `apps/CTGPClassicLauncher` and `CTGPClassicLauncher`. Only `wii-dev` and `ppc-mxml` are needed.
+
+The packs' builds share `runtime-ext/build` and the files in the root folder, which don't notice another `PACK`: run `make PACK=<pack> clean` in between.
 
 Test builds: `EXTRA_CFLAGS=-DRRC_STDIO_REPORT=1` sends what the launcher prints to the debug log (Dolphin shows it when the `.elf` is started with its debugger on); `EXTRA_CFLAGS=-DRRC_TEST_MENU=1` opens the settings at once.
 

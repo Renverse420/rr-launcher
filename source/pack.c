@@ -60,7 +60,7 @@ int rrc_pack_read_version(char *name, int name_size)
     if (name_size > 0)
         name[out] = '\0';
     if (out == 0 && number > 0)
-        snprintf(name, name_size, "Beta %d", number);
+        snprintf(name, name_size, RRC_PACK_BETA_NAME " %d", number);
 
     return number;
 }

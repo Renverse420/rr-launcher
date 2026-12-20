@@ -25,6 +25,11 @@
 #include <gctypes.h>
 #include <mxml.h>
 
+/* What stands in front of a beta's number in this pack's names ("Beta 127"; a pack's own header can say "v5 Beta") */
+#ifndef RRC_PACK_BETA_NAME
+#define RRC_PACK_BETA_NAME "Beta"
+#endif
+
 /*
     The pack's version (RRC_PACK_VERSION_FILE): returns the number on its first line, 0 if there is no such file,
     and copies its name (the second line, "Beta 124") to `name'.
