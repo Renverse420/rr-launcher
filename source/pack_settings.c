@@ -97,7 +97,7 @@ enum rrc_settings_result rrc_settings_display(void *xfb, struct rrc_settingsfile
         else
             snprintf(place, sizeof(place), "The console's own save");
         const struct rrc_ui_entry entries[ENTRY_COUNT] = {
-            [ENTRY_LAUNCH] = {"Start " RRC_PACK_NAME, NULL, NULL, "Starts the game with the save folder below."},
+            [ENTRY_LAUNCH] = {"Start " RRC_PACK_NAME, NULL, NULL, "Starts with the save folder below."},
             [ENTRY_SAVE_FOLDER] = {"Save folder", name != NULL ? name : "?", place, "The same choices as in Riivolution."},
             [ENTRY_EXIT] = {"Exit", NULL, NULL, "Leaves the launcher."},
         };

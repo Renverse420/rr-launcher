@@ -47,11 +47,29 @@
    installed doesn't start, the old one must not find the note and believe that restarts fail on this console. */
 #define RRC_PACK_RESTART_ATTEMPT RRC_PACK_UPDATE_DIR "/Restart.pul"
 
-/* The screen behind the console (640 x 480; packs/luminous/make_banner.py makes both from the pack's own menu textures): for a
+/* The drawn screen (source/ui.c) in place of the text console, in the look of the pack's own menus and windows (RRC_UI_LINES):
+   black boxes with thin light lines, a window as a dark frame around a chequered inside with its buttons under it, what is
+   chosen lit and in the cream of the game's own buttons. The bar goes around the colour wheel as the one in the game's
+   download window does. */
+#define RRC_PACK_UI 1
+#define RRC_UI_LINES 1
+#define RRC_UI_CHOSEN_TOP 30, 30, 36
+#define RRC_UI_CHOSEN_BOTTOM 8, 8, 11
+#define RRC_UI_CHOSEN_RIM 255, 255, 255
+#define RRC_UI_CHOSEN_SHADE 0, 0, 0
+#define RRC_UI_CHOSEN_TEXT 255, 246, 200
+#define RRC_UI_TITLE 255, 240, 176
+#define RRC_UI_BAR_HUES 310.0f, 135.0f
+
+/* The picture behind it (640 x 480; packs/luminous/make_banner.py makes both from the pack's own menu textures): for a
    4:3 screen, and drawn wider and squeezed for a console set to 16:9. The same two files in the pack's folder on the card
-   are used in their place: the look can then change with a beta. */
-#define RRC_PACK_BANNER "../packs/luminous/banner4_3.png"
-#define RRC_PACK_BANNER_WIDE "../packs/luminous/banner16_9.png"
+   are used in their place: the look can then change with a beta. (That folder's banner4_3.png and banner16_9.png are
+   launcher 0.11.0's, which wrote into a frame for its text console in the middle of them: they stay for a card that still
+   has that launcher.) */
+#define RRC_PACK_BANNER "../packs/luminous/screen4_3.png"
+#define RRC_PACK_BANNER_WIDE "../packs/luminous/screen16_9.png"
 #define RRC_PACK_LOOK_DIR "/" RRC_RETRO_REWIND_BASE_DIR "/Launcher"
+#define RRC_PACK_LOOK_NARROW "screen4_3.png"
+#define RRC_PACK_LOOK_WIDE "screen16_9.png"
 
 #endif

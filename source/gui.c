@@ -229,6 +229,12 @@ void rrc_gui_draw_bar(int row, int percent)
 */
 #define _RRC_GUI_BANNER_WIDTH 640
 #define _RRC_GUI_BANNER_MAX_HEIGHT 576
+/* The two pictures' names in RRC_PACK_LOOK_DIR. A pack whose launcher once drew something else on them names other files
+   for a new look: an older launcher on the same card then still finds the pictures that were made for it. */
+#ifndef RRC_PACK_LOOK_NARROW
+#define RRC_PACK_LOOK_NARROW "banner4_3.png"
+#define RRC_PACK_LOOK_WIDE "banner16_9.png"
+#endif
 static u8 *banner_pixels = NULL;
 static int banner_height = 0;
 
@@ -328,8 +334,8 @@ int rrc_gui_display_banner(void *xfb)
 void rrc_gui_load_pack_banner(void *xfb)
 {
 #ifdef RRC_PACK_LOOK_DIR
-    if (take_banner(PNGU_SelectImageFromDevice(is_wide_screen() ? RRC_PACK_LOOK_DIR "/banner16_9.png" : RRC_PACK_LOOK_DIR "/banner4_3.png")) ||
-        (is_wide_screen() && take_banner(PNGU_SelectImageFromDevice(RRC_PACK_LOOK_DIR "/banner4_3.png"))))
+    if (take_banner(PNGU_SelectImageFromDevice(is_wide_screen() ? RRC_PACK_LOOK_DIR "/" RRC_PACK_LOOK_WIDE : RRC_PACK_LOOK_DIR "/" RRC_PACK_LOOK_NARROW)) ||
+        (is_wide_screen() && take_banner(PNGU_SelectImageFromDevice(RRC_PACK_LOOK_DIR "/" RRC_PACK_LOOK_NARROW))))
         draw_banner(xfb, true);
 #endif
 }

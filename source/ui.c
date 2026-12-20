@@ -52,6 +52,10 @@
 #define RRC_UI_CHOSEN_RIM 255, 226, 150
 #define RRC_UI_CHOSEN_SHADE 92, 30, 6
 #endif
+/* the letters on the chosen one (dark ones for a pack whose chosen entry is light) */
+#ifndef RRC_UI_CHOSEN_TEXT
+#define RRC_UI_CHOSEN_TEXT 255, 255, 255
+#endif
 /* a window's title and a warning */
 #ifndef RRC_UI_TITLE
 #define RRC_UI_TITLE 255, 206, 96
@@ -60,6 +64,22 @@
 #ifndef RRC_UI_BAR_START
 #define RRC_UI_BAR_START 238, 82, 26
 #define RRC_UI_BAR_END 255, 200, 48
+#endif
+/* RRC_UI_BAR_HUES from, to (degrees on the colour wheel): the bar's colour goes around the wheel that way instead, as the bar in
+   Luminous Redux's own download window does */
+
+/* RRC_UI_LINES: the other look, for a pack whose own menus are black with thin light lines (Luminous Redux). Nothing is round:
+   an entry or a button is a black box with a line around it, whose upper and lower line stick out at the ends; a window is a
+   dark frame around a chequered inside, with its buttons under it; the bar is a box. What an entry says while it is chosen
+   stands at the right above the picture's lower line, where the game's menus have it, and the versions under that line. The
+   picture has to leave room for that: its lower line at y = 435, higher only left of x = 216 (of 640; the buttons' hints are
+   there), its upper bar not below y = 88. Nothing that has to be read is on the outermost 22 lines, which an old TV may not show. */
+#ifdef RRC_UI_LINES
+/* what is not chosen: its line and its letters */
+#ifndef RRC_UI_PLAIN_LINE
+#define RRC_UI_PLAIN_LINE 122, 122, 132
+#define RRC_UI_PLAIN_TEXT 186, 184, 176
+#endif
 #endif
 
 struct colour
@@ -85,6 +105,45 @@ static struct colour mix(struct colour a, struct colour b, float part)
     c.cr = a.cr + (int)((b.cr - a.cr) * part);
     return c;
 }
+
+#ifdef RRC_UI_BAR_HUES
+/* a full colour of the wheel, a little softened */
+static struct colour hue(float degrees)
+{
+    float h = fmodf(degrees, 360.0f);
+    if (h < 0.0f)
+        h += 360.0f;
+    float x = 1.0f - fabsf(fmodf(h / 60.0f, 2.0f) - 1.0f);
+    float r = 0.0f, g = 0.0f, b = 0.0f;
+    if (h < 60.0f)
+        r = 1.0f, g = x;
+    else if (h < 120.0f)
+        r = x, g = 1.0f;
+    else if (h < 180.0f)
+        g = 1.0f, b = x;
+    else if (h < 240.0f)
+        g = x, b = 1.0f;
+    else if (h < 300.0f)
+        r = x, b = 1.0f;
+    else
+        r = 1.0f, b = x;
+    /* (the wheel's blue is much darker than its other colours: what is dark is made lighter) */
+    float light = 0.30f * r + 0.59f * g + 0.11f * b;
+    float lift = light < 0.42f ? (0.42f - light) * 0.75f : 0.0f;
+    r += (1.0f - r) * lift;
+    g += (1.0f - g) * lift;
+    b += (1.0f - b) * lift;
+    return rgb(46 + (int)(r * 209.0f), 46 + (int)(g * 209.0f), 46 + (int)(b * 209.0f));
+}
+
+static struct colour bar_colour(float part)
+{
+    static const float hues[2] = {RRC_UI_BAR_HUES};
+    return hue(hues[0] + (hues[1] - hues[0]) * part);
+}
+#else
+#define bar_colour(part) mix(rgb(RRC_UI_BAR_START), rgb(RRC_UI_BAR_END), part)
+#endif
 
 #define WHITE rgb(255, 255, 255)
 #define TEXT rgb(236, 238, 244)
@@ -267,6 +326,39 @@ static void draw_arrow(float x, int middle, bool to_right, struct colour c)
     }
 }
 
+#ifdef RRC_UI_LINES
+/* Squares in turn, as on a chequered flag: every second one in this colour */
+static void draw_chequers(float x, float y, float width, float height, float square, struct colour c, int strength)
+{
+    static u8 cover[UI_WIDTH];
+    int x0 = (int)floorf(x * squeeze), x1 = (int)ceilf((x + width) * squeeze);
+    int y0 = (int)floorf(y), y1 = (int)ceilf(y + height);
+    if (x0 < 0)
+        x0 = 0;
+    if (x1 > UI_WIDTH)
+        x1 = UI_WIDTH;
+    if (x1 <= x0)
+        return;
+    for (int row = y0; row < y1; row++)
+    {
+        int odd = (int)((row + 0.5f - y) / square) & 1;
+        for (int column = x0; column < x1; column++)
+        {
+            /* four places across the pixel: on a 16:9 screen a square's edge rarely falls between two pixels */
+            int sum = 0;
+            for (int i = 0; i < 4; i++)
+            {
+                float at = (column + 0.125f + i * 0.25f) / squeeze - x;
+                if (at >= 0.0f && at < width && ((int)(at / square) & 1) != odd)
+                    sum++;
+            }
+            cover[column - x0] = (u8)(sum * 255 / 4);
+        }
+        put_row(x0, row, cover, x1 - x0, c, strength);
+    }
+}
+#endif
+
 /* ---------------- letters (assets/ui_font) ---------------- */
 
 enum face
@@ -428,13 +520,27 @@ static float draw_key(float x, int middle, const char *key)
     return x + width + 6.0f;
 }
 
+/* Where the hints, the versions and (RRC_UI_LINES) a menu's help are */
+#ifdef RRC_UI_LINES
+#define HINTS_LEFT 26.0f
+#define HINTS_MIDDLE 445
+#define VERSIONS_RIGHT 112.0f /* (right of them: the picture's stars) */
+#define VERSIONS_BASELINE 452
+#define HELP_BASELINE 425
+#else
+#define HINTS_LEFT 30.0f
+#define HINTS_MIDDLE 446
+#define VERSIONS_RIGHT 30.0f
+#define VERSIONS_BASELINE 428
+#endif
+
 static void draw_hints(const struct hint *hints, int count)
 {
-    float x = 30.0f;
+    float x = HINTS_LEFT;
     for (int i = 0; i < count; i++)
     {
-        x = draw_key(x, 446, hints[i].key);
-        draw_text(FACE_SMALL, x, 451, hints[i].text, TEXT, NULL);
+        x = draw_key(x, HINTS_MIDDLE, hints[i].key);
+        draw_text(FACE_SMALL, x, HINTS_MIDDLE + 5, hints[i].text, TEXT, NULL);
         x += text_width(FACE_SMALL, hints[i].text) + 18.0f;
     }
 }
@@ -443,15 +549,31 @@ static void draw_versions(void)
 {
     char text[64];
     rrc_con_get_version_text(text, sizeof(text));
-    draw_text(FACE_SMALL, ui_width - 30.0f - text_width(FACE_SMALL, text), 428, text, FAINT, NULL);
+    draw_text(FACE_SMALL, ui_width - VERSIONS_RIGHT - text_width(FACE_SMALL, text), VERSIONS_BASELINE, text, FAINT, NULL);
 }
 
+#ifdef RRC_UI_LINES
+#define WINDOW_FRAME 11.0f
+
+/* A dark frame, chequered inside */
+static void draw_window(float width, int top, int bottom)
+{
+    float left = (ui_width - width) / 2;
+    struct box_look frame = {rgb(44, 44, 50), rgb(30, 30, 35), 256, rgb(96, 96, 106), 1.5f, 0.0f};
+    struct box_look inside = {rgb(5, 5, 7), rgb(5, 5, 7), 256, rgb(5, 5, 7), 0.0f, 0.0f};
+    draw_box(left, top, width, bottom - top, 4, &frame);
+    draw_box(left + WINDOW_FRAME, top + WINDOW_FRAME, width - 2 * WINDOW_FRAME, bottom - top - 2 * WINDOW_FRAME, 0, &inside);
+    draw_chequers(left + WINDOW_FRAME, top + WINDOW_FRAME, width - 2 * WINDOW_FRAME, bottom - top - 2 * WINDOW_FRAME, 9, rgb(27, 27, 31), 256);
+}
+#else
 static void draw_window(float width, int top, int bottom)
 {
     struct box_look look = {rgb(30, 31, 42), rgb(16, 16, 24), 232, rgb(120, 124, 144), 2.0f, 0.0f};
     draw_box((ui_width - width) / 2, top, width, bottom - top, 14, &look);
 }
+#endif
 
+#ifndef RRC_UI_LINES
 static struct box_look chosen_look(void)
 {
     struct box_look look = {rgb(RRC_UI_CHOSEN_TOP), rgb(RRC_UI_CHOSEN_BOTTOM), 256, rgb(RRC_UI_CHOSEN_RIM), 2.0f, 0.30f};
@@ -464,6 +586,55 @@ static void draw_glow(float x, float y, float width, float height, float radius)
     struct box_look look = {rgb(RRC_UI_CHOSEN_RIM), rgb(RRC_UI_CHOSEN_TOP), 90, WHITE, 0.0f, 0.0f};
     draw_box(x - 3, y - 3, width + 6, height + 6, radius + 3, &look);
 }
+#endif
+
+/* A button or a menu's entry, without what it says. `plain': how one that is not chosen looks (for the look with lines that is fixed) */
+static void draw_entry_box(float x, float y, float width, float height, float radius, bool is_chosen, struct box_look plain)
+{
+#ifdef RRC_UI_LINES
+    struct colour line = is_chosen ? rgb(RRC_UI_CHOSEN_RIM) : rgb(RRC_UI_PLAIN_LINE);
+    float thick = is_chosen ? 3.0f : 2.0f, out = 6.0f;
+    (void)radius;
+    (void)plain;
+    if (is_chosen)
+    {
+        /* a light around it, fainter further out */
+        for (int i = 3; i >= 1; i--)
+        {
+            struct box_look glow = {line, line, 14 + (3 - i) * 12, line, 0.0f, 0.0f};
+            draw_box(x - i * 2.5f, y - i * 2.5f, width + i * 5.0f, height + i * 5.0f, i * 2.5f, &glow);
+        }
+    }
+    struct box_look box = {rgb(RRC_UI_CHOSEN_TOP), rgb(RRC_UI_CHOSEN_BOTTOM), is_chosen ? 250 : 222, line, 0.0f, 0.0f};
+    if (!is_chosen)
+        box.top = box.bottom = rgb(4, 4, 6);
+    struct box_look stroke = {line, line, 256, line, 0.0f, 0.0f};
+    draw_box(x, y, width, height, 0, &box);
+    draw_box(x, y, thick, height, 0, &stroke);
+    draw_box(x + width - thick, y, thick, height, 0, &stroke);
+    draw_box(x - out, y, width + 2 * out, thick, 0, &stroke);
+    draw_box(x - out, y + height - thick, width + 2 * out, thick, 0, &stroke);
+#else
+    if (is_chosen)
+    {
+        plain = chosen_look();
+        draw_glow(x, y, width, height, radius);
+    }
+    draw_box(x, y, width, height, radius, &plain);
+#endif
+}
+
+/* what a button or an entry says; and the edge around a screen's big line and around a window's title (in the look with lines a
+   grey one, as the game's own letters have it) */
+#ifdef RRC_UI_LINES
+#define ENTRY_TEXT(is_chosen) ((is_chosen) ? rgb(RRC_UI_CHOSEN_TEXT) : rgb(RRC_UI_PLAIN_TEXT))
+#define BIG_EDGE rgb(118, 118, 126)
+#define TITLE_EDGE rgb(108, 104, 92)
+#else
+#define ENTRY_TEXT(is_chosen) ((is_chosen) ? rgb(RRC_UI_CHOSEN_TEXT) : WHITE)
+#define BIG_EDGE DARK
+#define TITLE_EDGE DARK
+#endif
 
 /* ---------------- the screen with a bar ---------------- */
 
@@ -487,19 +658,31 @@ static struct
 static void draw_bar(float part, const char *number)
 {
     float left = (ui_width - BAR_WIDTH) / 2;
-    struct box_look frame = {rgb(14, 14, 20), rgb(28, 28, 38), 244, rgb(206, 208, 220), 2.0f, 0.0f};
-    draw_box(left, BAR_TOP, BAR_WIDTH, BAR_HEIGHT, BAR_HEIGHT / 2, &frame);
     if (part < 0.0f)
         part = 0.0f;
     if (part > 1.0f)
         part = 1.0f;
+#ifdef RRC_UI_LINES
+    struct box_look frame = {rgb(4, 4, 6), rgb(4, 4, 6), 256, rgb(240, 240, 244), 2.0f, 0.0f};
+    draw_box(left, BAR_TOP, BAR_WIDTH, BAR_HEIGHT, 0, &frame);
+    float length = (BAR_WIDTH - 8) * part, height = BAR_HEIGHT - 8;
+    if (length >= 1.0f)
+    {
+        struct colour c = bar_colour(part);
+        struct box_look fill = {c, mix(c, rgb(0, 0, 0), 0.10f), 256, c, 0.0f, 0.22f};
+        draw_box(left + 4, BAR_TOP + 4, length, height, 0, &fill);
+    }
+#else
+    struct box_look frame = {rgb(14, 14, 20), rgb(28, 28, 38), 244, rgb(206, 208, 220), 2.0f, 0.0f};
+    draw_box(left, BAR_TOP, BAR_WIDTH, BAR_HEIGHT, BAR_HEIGHT / 2, &frame);
     float length = (BAR_WIDTH - 8) * part, height = BAR_HEIGHT - 8;
     if (length >= height) /* (its ends are round: no shorter than that) */
     {
-        struct colour c = mix(rgb(RRC_UI_BAR_START), rgb(RRC_UI_BAR_END), part);
+        struct colour c = bar_colour(part);
         struct box_look fill = {c, mix(c, rgb(0, 0, 0), 0.14f), 256, c, 0.0f, 0.35f};
         draw_box(left + 4, BAR_TOP + 4, length, height, height / 2, &fill);
     }
+#endif
     if (number != NULL)
     {
         struct colour dark = DARK;
@@ -511,7 +694,7 @@ static void show_bar_screen(const char *title, const char *note, bool is_warning
 {
     if (canvas == NULL)
         return;
-    struct colour dark = DARK;
+    struct colour big_edge = BIG_EDGE;
     const size_t under_size = (BAR_ROWS_TO - BAR_ROWS_FROM) * ROW_BYTES;
     bool is_same = bar_screen.is_up && bar_screen.under != NULL && bar_screen.is_warning == is_warning && bar_screen.has_keys == has_keys &&
                    strncmp(bar_screen.title, title, sizeof(bar_screen.title) - 1) == 0 && strncmp(bar_screen.note, note, sizeof(bar_screen.note) - 1) == 0;
@@ -521,7 +704,7 @@ static void show_bar_screen(const char *title, const char *note, bool is_warning
     {
         start_screen();
         draw_window(520, 150, has_keys ? 344 : 330);
-        draw_text_centered(FACE_TITLE, ui_width / 2, 206, title, WHITE, &dark);
+        draw_text_centered(FACE_TITLE, ui_width / 2, 206, title, WHITE, &big_edge);
         if (has_keys)
         {
             float x = draw_key(ui_width / 2 - 150, 306, "A");
@@ -625,11 +808,11 @@ void rrc_ui_notice(const char *line)
 {
     if (canvas == NULL)
         return;
-    struct colour dark = DARK;
+    struct colour big_edge = BIG_EDGE;
     bar_screen.is_up = false;
     start_screen();
     draw_window(520, 190, 290);
-    draw_text_centered(FACE_TITLE, ui_width / 2, 249, line, WHITE, &dark);
+    draw_text_centered(FACE_TITLE, ui_width / 2, 249, line, WHITE, &big_edge);
     draw_versions();
     present(0, UI_HEIGHT);
 }
@@ -744,17 +927,30 @@ static void show_window(char *const *lines, int count, const char *const *button
     int text_rows = 0;
     for (int i = 0; i < broken_count; i++)
         text_rows += broken[i][0] == '\0' ? 12 : 23;
-    int height = 34 + (has_title ? 36 : 0) + text_rows + (button_count > 0 || last_line != NULL ? 66 : 20);
+#ifdef RRC_UI_LINES
+    /* (the buttons stand under the window, as under the pack's own ones) */
+    const int first = 42, under = button_count > 0 ? 72 : last_line != NULL ? 66 : 30, highest = 92, buttons_top = 44;
+    const struct colour *edge = &dark;
+#else
+    const int first = 38, under = button_count > 0 || last_line != NULL ? 66 : 20, highest = 74, buttons_top = 58;
+    const struct colour *edge = NULL;
+#endif
+    int height = first - 4 + (has_title ? 36 : 0) + text_rows + under;
     int top = 240 - height / 2;
-    if (top < 74)
-        top = 74;
+    if (top < highest)
+        top = highest;
 
     start_screen();
+#ifdef RRC_UI_LINES
+    draw_window(WINDOW_WIDTH, top, button_count > 0 ? top + height - buttons_top - 12 : top + height);
+#else
     draw_window(WINDOW_WIDTH, top, top + height);
-    int y = top + 38;
+#endif
+    int y = top + first;
     if (has_title)
     {
-        draw_text_centered(text_width(FACE_ROW, title) <= TEXT_WIDTH ? FACE_ROW : FACE_BODY, ui_width / 2, y, title, rgb(RRC_UI_TITLE), &dark);
+        struct colour title_edge = TITLE_EDGE;
+        draw_text_centered(text_width(FACE_ROW, title) <= TEXT_WIDTH ? FACE_ROW : FACE_BODY, ui_width / 2, y, title, rgb(RRC_UI_TITLE), &title_edge);
         y += 36;
     }
     for (int i = 0; i < broken_count; i++)
@@ -764,23 +960,18 @@ static void show_window(char *const *lines, int count, const char *const *button
             y += 12;
             continue;
         }
-        draw_text_centered(FACE_BODY, ui_width / 2, y, broken[i], TEXT, NULL);
+        draw_text_centered(FACE_BODY, ui_width / 2, y, broken[i], TEXT, edge);
         y += 23;
     }
     if (last_line != NULL)
-        draw_text_centered(FACE_SMALL, ui_width / 2, top + height - 26, last_line, FAINT, NULL);
+        draw_text_centered(FACE_SMALL, ui_width / 2, top + height - 26, last_line, FAINT, edge);
     const float width = 196, gap = 24;
     float x = (ui_width - button_count * width - (button_count - 1) * gap) / 2;
     for (int i = 0; i < button_count; i++)
     {
         struct box_look look = {rgb(60, 63, 80), rgb(36, 37, 50), 256, rgb(126, 130, 150), 2.0f, 0.0f};
-        if (i == chosen)
-        {
-            look = chosen_look();
-            draw_glow(x, top + height - 58, width, 40, 10);
-        }
-        draw_box(x, top + height - 58, width, 40, 10, &look);
-        draw_text_centered(FACE_BODY, x + width / 2, top + height - 32, buttons[i], WHITE, i == chosen ? &shade : &dark);
+        draw_entry_box(x, top + height - buttons_top, width, 40, 10, i == chosen, look);
+        draw_text_centered(FACE_BODY, x + width / 2, top + height - buttons_top + 26, buttons[i], ENTRY_TEXT(i == chosen), i == chosen ? &shade : &dark);
         x += width + gap;
     }
     static const struct hint hints[] = {{"A", "OK"}};
@@ -835,47 +1026,79 @@ void rrc_ui_menu(const struct rrc_ui_entry *entries, int count, int chosen)
     start_screen();
     const float width = 500;
     float left = (ui_width - width) / 2;
+#ifdef RRC_UI_LINES
+    int y = 112;
+#else
     int y = 92;
+#endif
     for (int i = 0; i < count; i++)
     {
         const struct rrc_ui_entry *entry = &entries[i];
         bool is_chosen = i == chosen;
         int height = i == 0 ? 54 : 48;
         struct box_look look = {rgb(34, 35, 46), rgb(20, 20, 28), 222, rgb(104, 108, 126), 2.0f, 0.0f};
-        if (is_chosen)
-        {
-            look = chosen_look();
-            draw_glow(left, y, width, height, 11);
-        }
-        draw_box(left, y, width, height, 11, &look);
+        draw_entry_box(left, y, width, height, 11, is_chosen, look);
         const struct colour *under = is_chosen ? &shade : &dark;
+        struct colour letters = ENTRY_TEXT(is_chosen);
         int baseline = y + height / 2 + 8;
-        draw_text(FACE_ROW, left + 22, baseline, entry->label, WHITE, under);
+        draw_text(FACE_ROW, left + 22, baseline, entry->label, letters, under);
         if (entry->value != NULL)
         {
+#ifdef RRC_UI_LINES
+            /* what is chosen stands on a chequered field of its own, between the arrows while the entry is the chosen one */
+            float field_width = text_width(FACE_BODY, entry->value) + 32, field_right = left + width - 22 - ARROW_WIDTH - 12;
+            if (field_width < 112)
+                field_width = 112;
+            struct box_look field = {rgb(7, 7, 9), rgb(7, 7, 9), 256, is_chosen ? rgb(150, 150, 160) : rgb(84, 84, 92), 1.0f, 0.0f};
+            draw_box(field_right - field_width, y + 10, field_width, height - 20, 0, &field);
+            draw_chequers(field_right - field_width + 1, y + 11, field_width - 2, height - 22, 5, rgb(42, 42, 48), 256);
+            draw_text_centered(FACE_BODY, field_right - field_width / 2, baseline - 2, entry->value, is_chosen ? WHITE : rgb(RRC_UI_PLAIN_TEXT), &dark);
+            if (is_chosen)
+            {
+                draw_arrow(field_right + 12, y + height / 2, true, letters);
+                draw_arrow(field_right - field_width - 12, y + height / 2, false, letters);
+            }
+#else
             float right = left + width - 22;
             if (is_chosen)
             {
-                draw_arrow(right - ARROW_WIDTH, y + height / 2, true, WHITE);
+                draw_arrow(right - ARROW_WIDTH, y + height / 2, true, letters);
                 right -= ARROW_WIDTH + 12;
             }
             right -= text_width(FACE_BODY, entry->value);
-            draw_text(FACE_BODY, right, baseline - 2, entry->value, is_chosen ? WHITE : TEXT, under);
+            draw_text(FACE_BODY, right, baseline - 2, entry->value, is_chosen ? letters : TEXT, under);
             if (is_chosen)
-                draw_arrow(right - 12, y + height / 2, false, WHITE);
+                draw_arrow(right - 12, y + height / 2, false, letters);
+#endif
         }
         y += height + 14;
         if (entry->below != NULL)
         {
+#ifdef RRC_UI_LINES
+            draw_text(FACE_SMALL, left + 24, y + 5, entry->below, FAINT, &dark);
+#else
             draw_text(FACE_SMALL, left + 24, y + 5, entry->below, TEXT, &dark);
+#endif
             y += 24;
         }
     }
     if (entries[chosen].help != NULL)
     {
+#ifdef RRC_UI_LINES
+        /* at the right above the picture's lower line; all entries' smaller if one of them would reach the higher part of that line */
+        const char *help = entries[chosen].help;
+        enum face face = FACE_BODY;
+        for (int i = 0; i < count; i++)
+        {
+            if (entries[i].help != NULL && text_width(FACE_BODY, entries[i].help) > ui_width - 30.0f - 262.0f)
+                face = FACE_SMALL;
+        }
+        draw_text(face, ui_width - 30.0f - text_width(face, help), HELP_BASELINE, help, TEXT, &dark);
+#else
         struct box_look look = {DARK, DARK, 140, DARK, 0.0f, 0.0f};
         draw_box(left, 344, width, 36, 9, &look);
         draw_text_centered(FACE_BODY, ui_width / 2, 368, entries[chosen].help, TEXT, NULL);
+#endif
     }
     static const struct hint hints[] = {{"A", "Choose"}, {"HOME", "Exit"}};
     draw_hints(hints, 2);
