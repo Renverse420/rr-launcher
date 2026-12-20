@@ -191,11 +191,13 @@ def preview_banner(pictures, logo_y, wide):
     return screen.convert("RGB")
 
 
-def make_sound(path):
+NOTES = [(329.63, 0.00), (415.30, 0.22), (493.88, 0.44), (659.26, 0.66)]  # E4, G#4, B4, E5: frequency, when
+CHORD = [(164.81, 0.95), (329.63, 0.95), (415.30, 0.95), (493.88, 0.95)]
+
+
+def make_sound(path, notes=NOTES, chord=CHORD):
     """four notes going up and a soft chord, 3.6 s: sine waves with a little of their octave, each fading"""
     rate = 44100
-    notes = [(329.63, 0.00), (415.30, 0.22), (493.88, 0.44), (659.26, 0.66)]  # E4, G#4, B4, E5
-    chord = [(164.81, 0.95), (329.63, 0.95), (415.30, 0.95), (493.88, 0.95)]
     length = int(rate * 3.6)
     left = [0.0] * length
     right = [0.0] * length

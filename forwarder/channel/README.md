@@ -8,7 +8,11 @@ installed again when the launcher changes. Two WADs are made:
 | `... (Wii).wad` | the forwarder itself, with eight instructions in front of it (`dolboot.py`, `pack_channel.ps1 -Direct`); content 2 is not used |
 | `... (Wii U).wad` | the 4,800-byte loader that Retro Rewind's Wii U channel has, which puts the forwarder (content 2) in place |
 
-Everything else is the same in both: title ID `ULUM`, IOS 35, access rights 0, the banner, the forwarder.
+Everything else is the same in both: the title ID, IOS 35, access rights 0, the banner, the forwarder.
+
+There is a channel for each pack: Luminous Redux's is called "Luminous Launcher" and has the title ID `ULUM`, CTGP Classic's is called "CTGP Classic"
+(the Wii Menu shows the first 20 letters of a name, and "CTGP Classic Launcher" has 21) and has `UCTC`. The rest of this page is about the first one; the
+second is packed the same way, with the pictures in `classic/` and `forwarder-classic.dol`.
 
 The forwarder says on the screen what it is doing (SD card, the launcher's file and its size, "Starting the launcher"), and draws two small marks at the
 lower left: one when everything is shut down, one right before it jumps to the launcher. A channel that stops somewhere on a console shows where.
@@ -58,7 +62,8 @@ request unless somebody has taken that one before. On a Wii U that is so; on a W
   certificates, ticket and TMD, the loader, and the banner's layout and animations, all untouched. None of its pictures, its sound or its program is kept.
   The template is not in this repository.
 - **The pictures** (`luminous/`) are made by `make_art.py` from the pack's own menu textures, in exactly the template's sizes; `tplswap.py` puts each into
-  its texture's own header. **The sound** is made by `make_art.py` too (a few sine notes).
+  its texture's own header. **The sound** is made by `make_art.py` too (a few sine notes). CTGP Classic's are made by `make_art_classic.py`: the launcher's
+  slate, the menus' bands, the lettering of the pack's boot screen.
 - **The banner file** (content 0) is built by `bnrpack.py`: the template's archives with the new pictures, sound and names.
 - **The WAD** is unpacked and packed by [Sharpii](https://github.com/mogzol/sharpii) 1.7.3, and signed the homebrew way by `truchasign.py`.
 
@@ -68,6 +73,8 @@ make -C .. PACK=luminous
 powershell -File pack_channel.ps1 -Template RetroRewind.wad     -Art art -Dol ..\forwarder-luminous.dol -Out "Luminous Launcher Channel (Wii).wad"   -Sharpii <folder> -Direct
 powershell -File pack_channel.ps1 -Template RetroRewindVWii.wad -Art art -Dol ..\forwarder-luminous.dol -Out "Luminous Launcher Channel (Wii U).wad" -Sharpii <folder>
 ```
+
+For CTGP Classic: `make_art_classic.py --sound-only` and `classic/*.png`, `make -C .. PACK=classic`, and for `pack_channel.ps1` also `-Title "CTGP Classic" -Id UCTC`.
 
 ## Two things that go wrong otherwise
 
@@ -90,7 +97,10 @@ With Dolphin's data cache on (`AccurateCPUCache = True`), started the Wii's way 
 screen come up with the forwarder linked at `0x81100000`, and nothing does with it linked at `0x81000000`. (In that mode the launcher stops at its
 controller set-up, also when it is started without any channel, so those runs end at the launcher's screen.)
 
-**On a console (2026-12-20, one Wii U):** the first Wii U WAD (the loader, and a forwarder linked at `0x81000000`) installed, showed its banner, and
+CTGP Classic's two WADs went through the same tests in Dolphin (2026-12-20): the Wii one from the Wii Menu through to the game, the Wii U one's icon, name
+and banner, its loader in the changed copy, and both with the data cache on. Neither has run on a console yet.
+
+**On a console (2026-12-20, one Wii U, Luminous Redux's):** the first Wii U WAD (the loader, and a forwarder linked at `0x81000000`) installed, showed its banner, and
 stayed black from the moment Start was pressed. **The Wii U WAD as it is now works there**: the same loader, the forwarder linked at `0x81100000`. The
 launcher also starts on that console from the Homebrew Channel. **The Wii WAD has not run on a Wii yet.** Before installing a channel WAD on a console,
 have a way back in case its Wii Menu doesn't like it (Priiloader or BootMii): a channel can't be removed from a Wii Menu that doesn't come up.
