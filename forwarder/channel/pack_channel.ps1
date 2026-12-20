@@ -1,0 +1,76 @@
+# Packs the launcher's channel WAD from a template channel WAD.
+#   pack_channel.ps1 -Template <wad> -Art <folder> -Dol ..\forwarder-<pack>.dol -Out <wad> -Sharpii <folder with Sharpii.exe> [-HardwareAccess]
+# From the template come the WAD's certificates, ticket and TMD, the small loader that runs first (content 1) and the banner's layout and
+# animations, all untouched. New are the banner's and icon's pictures (the template's sizes, in the template's own texture headers), the sound, the
+# names, and the program that the loader starts (content 2: the forwarder, linked at 0x81000000).
+#   -Template <wad>      a channel made from the Virtual Console Super Nintendo template (textures SnesBG, SnesLogo, SnesConL, SnesConR, SnesIcon1,
+#                        SnesIcon2), with the loader for the console the WAD is for. Retro Rewind's two channel WADs are such: RetroRewind.wad has the
+#                        loader for a Wii (138,752 bytes), RetroRewindVWii.wad the one for a Wii U (4,800 bytes); nothing else differs between them
+#   -Art <folder>        bg.png, logo.png, conl.png, conr.png, icon1.png, icon2.png and sound.wav (make_art.py; luminous/ has the pictures)
+#   -Title, -Id          the channel's name and its four letters (Luminous Launcher, ULUM)
+#   -HardwareAccess      the title may use the hardware's registers (TMD access rights 1): the forwarder needs it on a Wii U to turn the wide picture on
+#   -Sharpii <folder>    Sharpii 1.7.3 (https://github.com/mogzol/sharpii): it unpacks and packs the WAD itself, which needs what a WAD's encryption needs.
+#                        It is built for .NET 2.0; where only .NET 4 is there, a Sharpii.exe.config next to it makes it run (written here if missing)
+#   -KeepBanner <file>   a copy of the banner file that went in, to compare with the one a console or an emulator has after installing the WAD
+# NOT used: Sharpii's "U8 -p" and its -title. Its archive packer writes each folder's parent wrong, and the Wii Menu never gets past such a channel
+# (black screen after "Press A"): the banner file is built by bnrpack.py, which rebuilds a known-good one byte for byte (bnrpack.py --check).
+# Sharpii's WAD packing leaves a banner file it is given as it is. Its -f makes a signature no console looks at: truchasign.py does that part.
+param([Parameter(Mandatory = $true)][string]$Template, [Parameter(Mandatory = $true)][string]$Art, [Parameter(Mandatory = $true)][string]$Dol,
+    [Parameter(Mandatory = $true)][string]$Out, [Parameter(Mandatory = $true)][string]$Sharpii, [string]$Title = 'Luminous Launcher', [string]$Id = 'ULUM',
+    [switch]$HardwareAccess, [string]$KeepBanner = '', [string]$Python = 'python', [string]$Work = '')
+$ErrorActionPreference = 'Stop'
+$here = $PSScriptRoot
+if ($Id -notmatch '^[A-Z0-9]{4}$') { throw 'the id has to be 4 capital letters or digits' }
+foreach ($f in $Template, $Dol, "$Sharpii\Sharpii.exe", "$Art\bg.png", "$Art\logo.png", "$Art\conl.png", "$Art\conr.png", "$Art\icon1.png", "$Art\icon2.png", "$Art\sound.wav") { if (-not (Test-Path -LiteralPath $f)) { throw "not found: $f" } }
+if (-not (Test-Path -LiteralPath "$Sharpii\Sharpii.exe.config")) {
+    [IO.File]::WriteAllText("$Sharpii\Sharpii.exe.config", "<?xml version=`"1.0`"?>`r`n<configuration>`r`n  <startup useLegacyV2RuntimeActivationPolicy=`"true`">`r`n    <supportedRuntime version=`"v4.0`" sku=`".NETFramework,Version=v4.0`"/>`r`n  </startup>`r`n</configuration>`r`n")
+    "   (wrote $Sharpii\Sharpii.exe.config, so that Sharpii runs on .NET 4)"
+}
+if (-not $Work) { $Work = Join-Path ([IO.Path]::GetTempPath()) ('channel-pack-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)) }
+if (Test-Path -LiteralPath $Work) { [IO.Directory]::Delete($Work, $true) }; New-Item -ItemType Directory $Work | Out-Null
+function Invoke-Sharpii([string[]]$a) {
+    $line = ($a | ForEach-Object { if ($_ -match '[\s"]') { '"' + $_.Replace('"', '\"') + '"' } else { $_ } }) -join ' '
+    $p = Start-Process -FilePath "$Sharpii\Sharpii.exe" -ArgumentList $line -WorkingDirectory $Sharpii -NoNewWindow -PassThru -RedirectStandardOutput "$Work\sharpii.out" -RedirectStandardError "$Work\sharpii.err"
+    $null = $p.Handle
+    if (-not $p.WaitForExit(120000)) { Stop-Process -Id $p.Id -Force -Confirm:$false; throw "Sharpii did not end: $line" }
+    $said = @(Get-Content "$Work\sharpii.out", "$Work\sharpii.err" -ErrorAction SilentlyContinue)
+    if (-not ($said -match 'completed succesfully')) { $said | ForEach-Object { "   sharpii: $_" }; throw "Sharpii did not do it: $line" }
+}
+function Invoke-Python([string[]]$a) {
+    $before = $ErrorActionPreference; $ErrorActionPreference = 'Continue' # (or what the script writes to its error output ends this one before it is shown)
+    $said = & $Python -B @a 2>&1 | ForEach-Object { "$_" }; $code = $LASTEXITCODE
+    $ErrorActionPreference = $before
+    if ($code -ne 0) { $said | ForEach-Object { "   $_" }; throw "failed: $($a[0])" }
+    return $said
+}
+function Get-Sha([string]$p) { return (Get-FileHash -LiteralPath $p -Algorithm SHA1).Hash.ToLower() }
+try {
+    # the template, taken apart; the banner file built anew from its parts
+    Invoke-Sharpii 'WAD', '-u', $Template, "$Work\wad"
+    $pictures = [ordered]@{ 'banner:arc/timg/SnesBG.tpl' = 'bg'; 'banner:arc/timg/SnesLogo.tpl' = 'logo'; 'banner:arc/timg/SnesConL.tpl' = 'conl'; 'banner:arc/timg/SnesConR.tpl' = 'conr'
+        'icon:arc/timg/SnesIcon1.tpl' = 'icon1'; 'icon:arc/timg/SnesIcon2.tpl' = 'icon2' }
+    $more = @(); foreach ($k in $pictures.Keys) { $more += @('--picture', "$k=$Art\$($pictures[$k]).png") }
+    "   banner: $(Invoke-Python (@("$here\bnrpack.py", "$Work\wad\00000000.app", "$Work\00000000.app", '--title', $Title, '--sound', "$Art\sound.wav") + $more))"
+    Copy-Item -LiteralPath "$Work\00000000.app" "$Work\wad\00000000.app" -Force
+    Copy-Item -LiteralPath $Dol "$Work\wad\00000002.app" -Force
+    $tmd = @(Get-ChildItem "$Work\wad" -Filter *.tmd)[0].FullName
+    if ($HardwareAccess) { $b = [IO.File]::ReadAllBytes($tmd); $b[0x1D8] = 0; $b[0x1D9] = 0; $b[0x1DA] = 0; $b[0x1DB] = ($b[0x1DB] -bor 1); [IO.File]::WriteAllBytes($tmd, $b) }
+    $loader = Get-Sha "$Work\wad\00000001.app"
+
+    # packed with the new id (no -title: the names are in the banner file, and Sharpii would write that file anew to change them), then signed
+    if (Test-Path -LiteralPath $Out) { Remove-Item -LiteralPath $Out -Confirm:$false }
+    Invoke-Sharpii 'WAD', '-p', "$Work\wad", $Out, '-id', $Id, '-f'
+    "$(Split-Path $Out -Leaf): $((Get-Item -LiteralPath $Out).Length) bytes, loader $((Get-Item "$Work\wad\00000001.app").Length) bytes$(if ($HardwareAccess) { ', hardware access' })"
+    Invoke-Python @("$here\truchasign.py", $Out)
+
+    # taken apart again: the loader and the forwarder have to be what went in. (The banner file can't be judged this way: Sharpii writes it out with
+    # one field emptied. Compare -KeepBanner's copy with the installed title's content 0 instead.)
+    Invoke-Sharpii 'WAD', '-u', $Out, "$Work\again"
+    $bad = @()
+    if ((Get-Sha "$Work\again\00000001.app") -ne $loader) { $bad += 'the loader' }
+    if ((Get-Sha "$Work\again\00000002.app") -ne (Get-Sha $Dol)) { $bad += 'the forwarder' }
+    if ($bad.Count) { throw "taken apart again, these are not what went in: $($bad -join ', ')" }
+    if ($KeepBanner) { Copy-Item -LiteralPath "$Work\00000000.app" $KeepBanner -Force }
+    '   taken apart again: the loader and the forwarder are as they went in'
+}
+finally { if (Test-Path -LiteralPath $Work) { [IO.Directory]::Delete($Work, $true) } }
