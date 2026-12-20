@@ -9,9 +9,18 @@ include $(DEVKITPPC)/wii_rules
 PACK ?= luminous
 BUILD := build-$(PACK)
 CFLAGS := -include ../packs/$(PACK).h -O2 -Wall $(MACHDEP) -I$(LIBOGC_INC) -I../shared
-# In a WAD a small loader runs in front of this program and puts it in place. Both loaders in use sit low in memory (one where
-# homebrew programs usually begin, one at 0x80804000), so the program they load is linked high, as channel forwarders are.
-LDFLAGS := -g $(MACHDEP) -L$(LIBOGC_LIB) -Wl,-Map,$(BUILD)/forwarder.map,--section-start,.init=0x81000000
+# It is linked high, as channel forwarders are: it reads the launcher, which is linked where homebrew programs usually begin, to
+# its place while it runs itself, and a loader in front of it in a WAD sits low in memory too.
+#
+# NOT at 0x81000000, where such programs often are. libogc's start-up (SYS_Init) puts the sound processor's boot code at
+# 0x81000000 for a moment, 128 bytes, and then the old bytes back, without writing them through the processor's data cache to
+# memory. libogc 3's start code returns from SYS_Init to its own next instructions; linked at 0x81000000 those are at
+# 0x81000078, where memory still holds the sound processor's code: the program stops there, before main, on a black screen.
+# Dolphin shows exactly that with "AccurateCPUCache = True" (and not without: it then has no data cache at all), and it fits
+# what the first channel did on a console (2026-12-20): black from the moment it was started. An older libogc's start code
+# never came back from SYS_Init, so a program built with it can be there.
+LINK_ADDRESS := 0x81100000
+LDFLAGS := -g $(MACHDEP) -L$(LIBOGC_LIB) -Wl,-Map,$(BUILD)/forwarder.map,--section-start,.init=$(LINK_ADDRESS)
 LIBS := -lfat -logc -lm
 OFILES := $(BUILD)/main.o $(BUILD)/stub.o
 

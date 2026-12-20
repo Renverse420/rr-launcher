@@ -27,8 +27,11 @@
     where. Two small marks at the lower left tell the last two steps apart, which can't write any more: the first one is drawn
     when everything is shut down, the second one by the code that has put the launcher in place, right before it jumps to it.
 
-    On a Wii U the Wii's picture is 4:3 unless somebody asks for more: with the console set to 16:9, this does (it can only
-    if the channel was given access to the hardware's registers; without that the two writes do nothing).
+    Nothing here is for one console only, and it needs no access to the hardware's registers. (The first version asked a
+    Wii U for its wide picture by two writes to its registers. A channel started from the Wii Menu has the picture the Wii
+    Menu had, as the launcher has when the Homebrew Channel starts it: they are gone.)
+
+    Where it is linked matters on a console: see the Makefile (not at 0x81000000).
 */
 
 #include <stdio.h>
@@ -38,9 +41,8 @@
 #include <gccore.h>
 #include <fat.h>
 #include <sdcard/wiisd_io.h>
-#include <ogc/machine/processor.h>
 
-#define PROGRAM_ADDRESS 0x80A00000 /* the file is read to here: below this program (linked at 0x81000000), above the one it starts */
+#define PROGRAM_ADDRESS 0x80A00000 /* the file is read to here: below this program (the Makefile's LINK_ADDRESS), above the one it starts */
 #define PROGRAM_MAX 0x200000
 #define PROGRAM_LOWEST 0x80003400 /* where homebrew programs begin */
 #define PROGRAM_HIGHEST 0x808F0000
@@ -62,11 +64,6 @@ typedef void (*stub_function)(void *program, char *line, u32 line_length, u32 *m
 
 static GXRModeObj *mode;
 static u32 *screen;
-
-static bool is_wii_u(void)
-{
-    return *(vu16 *)0xCD8005A0 == 0xCAFE;
-}
 
 static void show_screen(void)
 {
@@ -169,14 +166,9 @@ static int start_launcher(void)
 
 int main(void)
 {
-    if (is_wii_u() && CONF_GetAspectRatio() == CONF_ASPECT_16_9)
-    {
-        write32(0x0D8006A0, 0x30000004);
-        mask32(0x0D8006A8, 0, 2);
-    }
-
     show_screen();
     printf("\n\n  " RRC_PACK_LAUNCHER_NAME " channel\n\n");
+    printf("  System software: IOS %d, version %d\n", (int)IOS_GetVersion(), (int)IOS_GetRevision());
 
     int reached = start_launcher();
 

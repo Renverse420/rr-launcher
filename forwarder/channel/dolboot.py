@@ -2,14 +2,20 @@
 
     python dolboot.py <program.dol> <out.dol>
 
-A console starts a channel's first content at 0x3400 with address translation off, whatever the file says its entry is. So the
-program gets one more section there: four instructions that jump to its own start, at the address its start has without
-translation. libogc 3's start code takes it from there (its first step is to set the processor up from exactly that state);
-a program built with an older libogc can't be started this way. The file's entry becomes 0x80003400 too, for whoever reads it.
+A Wii starts a channel's first content at 0x3400 with address translation off, whatever the file says its entry is. So the
+program gets one more section there: eight instructions that jump to its own start, and the file's entry becomes 0x80003400.
+libogc 3's start code takes it from there (its first step is to set the processor up, from whatever state it is in); a program
+built with an older libogc can't be started this way.
 
-Why no loader: the loader that channels usually have in front (a small libogc program) starts the next program without closing
-what it had opened in the console's system software, and libogc 3 closes all of that when it starts, also a request the system
-software is still holding. On a console the channel then stayed black (2026-12-20); Dolphin's system software doesn't mind."""
+The jump goes to the start's address without translation when translation is off, and to the address the program is linked at
+when it is on. The second is for a Wii U, which seems to start a channel at the file's entry with translation on: the small
+loader that Wii U channels have in front is made for exactly that (its entry is its plain code, and what it has at 0x3400
+could not run). Nobody has tried a channel without that loader on a Wii U.
+
+Why no loader on a Wii: the loader that channels usually have in front there (a small libogc program) starts the next program
+without closing what it had opened in the console's system software, and libogc 3 closes all of that when it starts, also a
+request the system software is still holding. Dolphin's system software doesn't mind; whether a console's does is not known.
+With no loader the question doesn't come up."""
 import struct
 import sys
 
@@ -33,8 +39,19 @@ def main():
     if not free:
         sys.exit("no free code section in %s" % source)
     real = entry & 0x3FFFFFFF  # the same place without address translation
-    stub = struct.pack(">4I", 0x3C600000 | real >> 16, 0x60630000 | real & 0xFFFF, 0x7C6903A6, 0x4E800420)  # lis r3; ori r3; mtctr r3; bctr
-    stub += bytes(32 - len(stub))
+    if real | 0x80000000 != entry:
+        sys.exit("%s starts at 0x%08X: not an address this start can jump to both ways" % (source, entry))
+    stub = struct.pack(
+        ">8I",
+        0x7C6000A6,  # mfmsr r3
+        0x70630020,  # andi. r3, r3, 0x20   is address translation on (for instructions)?
+        0x3C600000 | real >> 16,  # lis r3
+        0x60630000 | real & 0xFFFF,  # ori r3, r3
+        0x41820008,  # beq +8               off: the address as it is
+        0x64638000,  # oris r3, r3, 0x8000  on: the address the program is linked at
+        0x7C6903A6,  # mtctr r3
+        0x4E800420,  # bctr
+    )
     while len(data) % 32:
         data.append(0)
     slot = free[0]
@@ -45,7 +62,7 @@ def main():
     data[144:216] = struct.pack(">18I", *sizes)
     data[224:228] = struct.pack(">I", BOOT)
     open(out, "wb").write(data)
-    print("%s: %d bytes, starts at 0x%08X and goes on at 0x%08X (0x%08X without translation)" % (out, len(data), BOOT, entry, real))
+    print("%s: %d bytes, starts at 0x%08X and goes on at 0x%08X (0x%08X when address translation is off)" % (out, len(data), BOOT, entry, real))
 
 
 main()
