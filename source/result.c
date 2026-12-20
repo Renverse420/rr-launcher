@@ -162,12 +162,62 @@ char *rrc_result_strerror(struct rrc_result result)
     }
 }
 
+#ifdef RRC_PACK_UI
+void rrc_result_describe(struct rrc_result result, char *out, int size)
+{
+    const char *what = rrc_result_strerror(result);
+    const char *more = rrc_result_is_error(result) ? result.err->context : NULL;
+    if (what == NULL)
+        what = "Error";
+    int length = strlen(what);
+    while (length > 0 && (what[length - 1] == '.' || what[length - 1] == ' '))
+        length--;
+    int more_length = more != NULL ? strlen(more) : 0;
+    while (more_length > 0 && (more[more_length - 1] == ' ' || more[more_length - 1] == '\n'))
+        more_length--;
+    if (more_length == 0)
+    {
+        snprintf(out, size, "%.*s.", length, what);
+        return;
+    }
+    bool is_sentence = strchr(".!?", more[more_length - 1]) != NULL;
+    int used = snprintf(out, size, is_sentence ? "%.*s. " : "%.*s (", length, what);
+    if (used < 0 || used >= size - 3)
+        return;
+    for (int i = 0; i < more_length && used < size - 3; i++)
+    {
+        char c = more[i] == '\n' ? ' ' : more[i];
+        if (c == ' ' && out[used - 1] == ' ')
+            continue;
+        out[used++] = c;
+    }
+    if (!is_sentence)
+    {
+        out[used++] = ')';
+        out[used++] = '.';
+    }
+    out[used] = '\0';
+}
+#endif
+
 void rrc_result_error_check_error_normal(struct rrc_result result, void *xfb)
 {
     if (!rrc_result_is_error(result))
     {
         return;
     }
+
+#ifdef RRC_PACK_UI
+    {
+        /* (the console's two lines "Error: ..." and "Additional info: ..." as a window's title and one sentence) */
+        char detail[384];
+        rrc_result_describe(result, detail, sizeof(detail));
+        char *lines[] = {"Something went wrong.", "", detail};
+        rrc_prompt_1_option(xfb, lines, 3, "OK");
+        rrc_result_free(result);
+        return;
+    }
+#endif
 
     int rows, cols;
     CON_GetMetrics(&cols, &rows);
@@ -199,8 +249,10 @@ void rrc_result_error_check_error_fatal(struct rrc_result result)
     }
 
 #ifdef RRC_PACK_UI
-    char *lines[] = {"The launcher can't go on.", "", rrc_result_strerror(result), (char *)result.err->context, "", "Please check your installation of " RRC_PACK_NAME "."};
-    rrc_ui_end_with_error(lines, 6, RRC_RESULT_FATAL_SPLASH_TIME_SEC);
+    char detail[384];
+    rrc_result_describe(result, detail, sizeof(detail));
+    char *lines[] = {"The launcher can't go on.", "", detail, "", "Please check your installation of " RRC_PACK_NAME "."};
+    rrc_ui_end_with_error(lines, 5, RRC_RESULT_FATAL_SPLASH_TIME_SEC);
 #endif
 
     const int origin_row = 0;

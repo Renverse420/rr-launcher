@@ -201,6 +201,19 @@ int main(int argc, char **argv)
     struct rrc_result settingsfile_res = rrc_settingsfile_parse(&stored_settings);
     if (rrc_result_is_error(settingsfile_res))
     {
+#ifdef RRC_PACK_UI
+        char detail[384];
+        rrc_result_describe(settingsfile_res, detail, sizeof(detail));
+        char *lines[] = {
+            "The launcher's settings could not be read.",
+            "",
+            detail,
+            "",
+            "It may be possible to fix this by recreating the file.",
+            "Recreate now?",
+        };
+        enum rrc_prompt_result prompt_res = rrc_prompt_yes_no(xfb, lines, 6);
+#else
         char *lines[] = {
             rrc_result_strerror(settingsfile_res),
             (char *)rrc_result_context(settingsfile_res),
@@ -209,6 +222,7 @@ int main(int argc, char **argv)
         };
 
         enum rrc_prompt_result prompt_res = rrc_prompt_yes_no(xfb, lines, 4);
+#endif
         rrc_result_free(settingsfile_res);
 
         if (prompt_res == RRC_PROMPT_RESULT_YES)
@@ -216,6 +230,17 @@ int main(int argc, char **argv)
             settingsfile_res = rrc_settingsfile_create();
             if (rrc_result_is_error(settingsfile_res))
             {
+#ifdef RRC_PACK_UI
+                rrc_result_describe(settingsfile_res, detail, sizeof(detail));
+                char *lines[] = {
+                    "The settings file could not be recreated.",
+                    "",
+                    detail,
+                    "",
+                    "The defaults are used, and nothing is changed on the SD card.",
+                };
+                rrc_prompt_1_option(xfb, lines, 5, "OK");
+#else
                 char *lines[] = {
                     "Failed to recreate settings file.",
                     rrc_result_strerror(settingsfile_res),
@@ -223,6 +248,7 @@ int main(int argc, char **argv)
                     "Defaults will be used with no changes on the SD card.",
                 };
                 rrc_prompt_1_option(xfb, lines, 4, "OK");
+#endif
             }
             rrc_result_free(settingsfile_res);
         }

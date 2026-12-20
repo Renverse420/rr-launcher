@@ -158,6 +158,12 @@ inline const char *rrc_result_context(struct rrc_result result)
    should not be freed. */
 char *rrc_result_strerror(struct rrc_result result);
 
+#ifdef RRC_PACK_UI
+/* An error as text for a window: what it is, then what the launcher says about it: in brackets if that is no sentence of its
+   own ("No such file or directory (Failed to open sd:/x)."), and with its line breaks taken out */
+void rrc_result_describe(struct rrc_result result, char *out, int size);
+#endif
+
 /* Check this result for error condition, and if it is in an erroneous state, supply
    a prompt with the error details. This prompt can be dismissed.
 
