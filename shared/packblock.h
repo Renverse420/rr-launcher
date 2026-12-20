@@ -44,10 +44,14 @@
     something in it and no argument is a leftover, and that start is not a restart.
 */
 #define RRC_PACK_RESTART_ARGUMENT "restart"
+/* And this one the launcher passes itself, when an install has replaced its own files and it starts its program from the
+   card anew in the running one's place: the same start, not a new one. */
+#define RRC_PACK_AGAIN_ARGUMENT "again"
 
 /* What this launcher can do beyond starting the game (`features', zero before 0.10.0) */
 #define RRC_PACK_FEATURE_INSTALL 1 /* it installs an update the game leaves as an install list (shared/packinstall.h) */
 #define RRC_PACK_FEATURE_FREE 2    /* runtime-ext's table has a 14th function: the free space on the card */
+#define RRC_PACK_FEATURE_SELF 4    /* (0.11.0) an install list may name the launcher's own files too (RRC_INSTALL_OP_LAUNCHER) */
 
 struct rrc_pack_block
 {

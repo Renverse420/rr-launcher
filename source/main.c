@@ -33,6 +33,8 @@
 #include <errno.h>
 #include <dirent.h>
 #include <bitflags.h>
+#include <packblock.h>
+#include <version.h>
 
 #include "loader/disc_loader.h"
 #include "shutdown.h"
@@ -71,6 +73,9 @@
 
 int main(int argc, char **argv)
 {
+#ifdef RRC_TEST_INSTALL
+    rrc_test_print("LAUNCHER: main, %d arguments\n", argc);
+#endif
     // There are bugs in pulsar with USB/HIDv5 if the IOS version is 59, which HBC commonly boots programs with.
     // Use a version used by the game that is known to work with pulsar.
     // FIXME: try to use the disk's IOS version?
@@ -225,7 +230,30 @@ int main(int argc, char **argv)
 #ifdef RRC_PACK_INSTALLS
     // An update that the game has downloaded goes into the pack's folder before anything of the pack is read: its version,
     // its XML, its files. Also what is left to do about an earlier one (finishing it, making it final, undoing it).
-    if (rrc_pack_install_pending(xfb))
+    bool is_again = false;
+    for (int i = 1; i < argc; i++)
+    {
+        if (argv[i] != NULL && strcmp(argv[i], RRC_PACK_AGAIN_ARGUMENT) == 0)
+            is_again = true;
+    }
+#ifdef RRC_TEST_INSTALL
+    rrc_test_print("LAUNCHER: version %d.%d.%d, %d arguments%s\n", _RRC_INTERNAL_VERSION_MAJOR, _RRC_INTERNAL_VERSION_MINOR, _RRC_INTERNAL_VERSION_PATCH, argc, is_again ? ", started anew by itself" : "");
+#endif
+    enum rrc_install_outcome installed = rrc_pack_install_pending(xfb, is_again);
+    if (installed == RRC_INSTALL_LAUNCHER)
+    {
+        // The launcher's own files are other ones now (a newer version's; or, after an update that was undone, the older
+        // one's again): its program from the card takes this one's place and goes on.
+        rrc_con_update("Starting the launcher again", 100);
+        rrc_loader_start_launcher(argc, argv, RRC_PACK_AGAIN_ARGUMENT);
+        char *lines[] = {"The launcher's own files were replaced, and it",
+                         "could not start itself again from here.",
+                         "",
+                         "Start it again from the Homebrew Channel."};
+        rrc_prompt_1_option(xfb, lines, 4, "OK");
+        exit(0);
+    }
+    if (installed != RRC_INSTALL_NOTHING)
     {
         rrc_con_refresh_version();
         // (the update may have brought the pack another picture for this screen)

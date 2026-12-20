@@ -106,4 +106,11 @@ void rrc_con_clear_line(int row);
 
 void rrc_con_clear(bool keep_splash);
 
+#ifdef RRC_TEST_INSTALL
+/* A test build's own lines go to the debug port (an emulator's log has them), whatever stdout is: the screen's console
+   takes that one over, and an emulator only catches printf by itself for a program it was given as an ELF. */
+#include <ogc/system.h>
+#define rrc_test_print(...) SYS_Report(__VA_ARGS__)
+#endif
+
 #endif

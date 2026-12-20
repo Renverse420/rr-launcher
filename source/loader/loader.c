@@ -196,6 +196,146 @@ asm(".pushsection .text\n"
     ".space 64\n"
     ".popsection\n");
 
+/**
+ * Copies `patch_dol` to the safe address space so that it doesn't overwrite itself, and with it the two cache routines,
+ * which it can't reference and gets as function pointers. See the comment in game_dol_loader.c.
+ */
+static patch_dol_func_t place_patch_dol(ic_invalidate_range_t *ic_invalidate_range, dc_flush_range_t *dc_flush_range)
+{
+    patch_dol_func_t patch_copy = (void *)RRC_PATCH_COPY_ADDRESS;
+
+    memcpy(patch_copy, patch_dol, PATCH_DOL_LEN);
+    DCFlushRange(patch_copy, align_up(PATCH_DOL_LEN, 32));
+    ICInvalidateRange(patch_copy, align_up(PATCH_DOL_LEN, 32));
+
+    *ic_invalidate_range = (ic_invalidate_range_t)align_up(RRC_PATCH_COPY_ADDRESS + PATCH_DOL_LEN, 32);
+    memcpy(*ic_invalidate_range, rrc_pic_ic_invalidate_range, 64);
+    DCFlushRange(*ic_invalidate_range, 64);
+    ICInvalidateRange(*ic_invalidate_range, 64);
+
+    *dc_flush_range = (dc_flush_range_t)align_up(RRC_PATCH_COPY_ADDRESS + PATCH_DOL_LEN + 64, 32);
+    memcpy(*dc_flush_range, rrc_pic_dc_flush_range, 64);
+    DCFlushRange(*dc_flush_range, 64);
+    ICInvalidateRange(*dc_flush_range, 64);
+
+    return patch_copy;
+}
+
+#ifdef RRC_PACK_APP_DOL
+/*
+    The launcher's own program, read from the SD card and started in the place of the one that runs: after an install has
+    replaced the launcher's files (pack_install.c), the running program is the old one and the files it would load next
+    are the new one's. The same routine that puts the game's program in place does it, with the program's file kept far
+    above everything it writes to.
+
+    The new program gets this one's arguments and `extra' (RRC_PACK_AGAIN_ARGUMENT), the way the Homebrew Channel passes
+    arguments: libogc's start code has the word "_arg" behind its first instruction and then a struct that the starting
+    side fills in. That is done as three "memory patches", which the routine applies once the program is in place.
+
+    Returns only if the program can't be started (then nothing has been shut down yet).
+*/
+#define _RRC_OWN_DOL_ADDRESS 0x80A00000
+#define _RRC_OWN_DOL_MAX 0x200000
+#define _RRC_OWN_LOWEST 0x80003400  /* where homebrew programs begin */
+#define _RRC_OWN_HIGHEST 0x808F0000 /* below the routine's stack and the routine itself */
+#define _RRC_ARGV_MAGIC 0x5F617267  /* "_arg" */
+
+void rrc_loader_start_launcher(int argc, char **argv, const char *extra)
+{
+    // The file is read to a place far above this program's own memory (which grows up from the program's end) and far
+    // below what it has taken from the top (the screen). Were that ever not so, the program is not started from here.
+    if ((u32)SYS_GetArena1Lo() > _RRC_OWN_HIGHEST || (u32)SYS_GetArena1Hi() < _RRC_OWN_DOL_ADDRESS + _RRC_OWN_DOL_MAX + 0x10000)
+        return;
+
+    struct rrc_dol *dol = (struct rrc_dol *)_RRC_OWN_DOL_ADDRESS;
+    FILE *file = fopen(RRC_PACK_APP_DOL, "rb");
+    if (file == NULL)
+        return;
+    u32 size = fread(dol, 1, _RRC_OWN_DOL_MAX, file);
+    bool is_whole = fgetc(file) == EOF;
+    fclose(file);
+    if (!is_whole || size < 0x100)
+        return;
+
+    bool has_entry = false;
+    for (int i = 0; i < RRC_DOL_SECTION_COUNT; i++)
+    {
+        u32 at = dol->section[i], to = dol->section_addr[i], length = dol->section_size[i];
+        if (length == 0)
+            continue;
+        if (at < 0x100 || at > size || length > size - at || to < _RRC_OWN_LOWEST || to > _RRC_OWN_HIGHEST || length > _RRC_OWN_HIGHEST - to)
+            return;
+        if (dol->entry_point >= to && dol->entry_point - to < length)
+            has_entry = true;
+    }
+    if (!has_entry || dol->bss_addr < _RRC_OWN_LOWEST || dol->bss_addr > _RRC_OWN_HIGHEST || dol->bss_size > _RRC_OWN_HIGHEST - dol->bss_addr)
+        return;
+
+    char *line = (char *)dol + align_up(size, 32);
+    u32 line_length = snprintf(line, 128, "sd:%s", RRC_PACK_APP_DOL) + 1;
+    // this program's own arguments (not its path, and `extra' only once), then `extra'
+    for (int i = 1; i <= (argc > 1 ? argc : 1); i++)
+    {
+        const char *argument = i < argc ? argv[i] : extra;
+        if (argument == NULL || (i < argc && strcmp(argument, extra) == 0) || line_length + strlen(argument) + 1 > 512)
+            continue;
+        strcpy(line + line_length, argument);
+        line_length += strlen(argument) + 1;
+    }
+
+    struct rrc_riivo_memory_patch *patches = (struct rrc_riivo_memory_patch *)align_up((u32)line + line_length, 32);
+    int patch_count = 0;
+    void *marker;
+    u32 marker_section;
+    if (rrc_binary_find_section_by_addr(dol, dol->entry_point + 4, &marker, &marker_section) && *(u32 *)marker == _RRC_ARGV_MAGIC)
+    {
+        const u32 values[3] = {_RRC_ARGV_MAGIC, (u32)line, line_length};
+        for (int i = 0; i < 3; i++)
+        {
+            patches[i].addr = dol->entry_point + 8 + i * 4;
+            patches[i].value = values[i];
+            patches[i].original = 0;
+            patches[i].original_init = false;
+        }
+        patch_count = 3;
+    }
+    DCFlushRange(dol, align_up((u32)(patches + 3) - (u32)dol, 32));
+#ifdef RRC_TEST_INSTALL
+    rrc_test_print("LAUNCHER: starting %s anew: %u bytes, %d arguments' patches, this program's memory %p to %p\n", RRC_PACK_APP_DOL, (unsigned)size, patch_count,
+                   SYS_GetArena1Lo(), SYS_GetArena1Hi());
+#endif
+
+    // From here on as before the game's start: nothing of this program's is of use any more. The Wii Remotes first, as
+    // main does before it starts the game: left running, their part of the system's shutdown waits for an answer that
+    // can no longer come once the files below are closed.
+    WPAD_Shutdown();
+    __IOS_ShutdownSubsystems();
+#ifdef RRC_TEST_INSTALL
+    rrc_test_print("LAUNCHER: subsystems down\n");
+#endif
+    for (u32 i = 0; i < 32; i++)
+    {
+        IOS_Close(i);
+    }
+#ifdef RRC_TEST_INSTALL
+    rrc_test_print("LAUNCHER: files closed\n");
+#endif
+    IRQ_Disable();
+    SYS_ResetSystem(SYS_SHUTDOWN, 0, 0);
+#ifdef RRC_TEST_INSTALL
+    rrc_test_print("LAUNCHER: system reset done\n");
+#endif
+
+    ic_invalidate_range_t ic_invalidate_range;
+    dc_flush_range_t dc_flush_range;
+    patch_dol_func_t patch_copy = place_patch_dol(&ic_invalidate_range, &dc_flush_range);
+#ifdef RRC_TEST_INSTALL
+    rrc_test_print("LAUNCHER: routine in place, entry %08x, bss %08x + %x\n", (unsigned)dol->entry_point, (unsigned)dol->bss_addr, (unsigned)dol->bss_size);
+#endif
+    patch_dol_helper(dol, patches, patch_count, ic_invalidate_range, dc_flush_range, patch_copy);
+}
+#endif
+
 void rrc_loader_load(struct rrc_dol *dol, struct rrc_settingsfile *settings, void *bi2_dest, u32 mem1_hi, u32 mem2_hi, char region)
 {
 
@@ -326,7 +466,7 @@ void rrc_loader_load(struct rrc_dol *dol, struct rrc_settingsfile *settings, voi
     pack_block->restart_note = block_restart_note;
     pack_block->features = RRC_PACK_FEATURE_FREE;
 #ifdef RRC_PACK_INSTALLS
-    pack_block->features |= RRC_PACK_FEATURE_INSTALL;
+    pack_block->features |= RRC_PACK_FEATURE_INSTALL | RRC_PACK_FEATURE_SELF;
 #endif
     pack_block->launcher_version = (_RRC_INTERNAL_VERSION_MAJOR << 16) | (_RRC_INTERNAL_VERSION_MINOR << 8) | _RRC_INTERNAL_VERSION_PATCH;
     rrc_invalidate_cache((void *)pack_block, sizeof(struct rrc_pack_block));
@@ -337,21 +477,9 @@ void rrc_loader_load(struct rrc_dol *dol, struct rrc_settingsfile *settings, voi
     // It also needs to call `DCFlushRange` but cannot reference it in the function, so we copy it and pass it as a function pointer.
     // See patch.c comment for a more detailed explanation.
 
-    patch_dol_func_t patch_copy = (void *)RRC_PATCH_COPY_ADDRESS;
-
-    memcpy(patch_copy, patch_dol, PATCH_DOL_LEN);
-    DCFlushRange(patch_copy, align_up(PATCH_DOL_LEN, 32));
-    ICInvalidateRange(patch_copy, align_up(PATCH_DOL_LEN, 32));
-
-    ic_invalidate_range_t ic_invalidate_range = (ic_invalidate_range_t)align_up(RRC_PATCH_COPY_ADDRESS + PATCH_DOL_LEN, 32);
-    memcpy(ic_invalidate_range, rrc_pic_ic_invalidate_range, 64);
-    DCFlushRange(ic_invalidate_range, 64);
-    ICInvalidateRange(ic_invalidate_range, 64);
-
-    dc_flush_range_t dc_flush_range = (dc_flush_range_t)align_up(RRC_PATCH_COPY_ADDRESS + PATCH_DOL_LEN + 64, 32);
-    memcpy(dc_flush_range, rrc_pic_dc_flush_range, 64);
-    DCFlushRange(dc_flush_range, 64);
-    ICInvalidateRange(dc_flush_range, 64);
+    ic_invalidate_range_t ic_invalidate_range;
+    dc_flush_range_t dc_flush_range;
+    patch_dol_func_t patch_copy = place_patch_dol(&ic_invalidate_range, &dc_flush_range);
 
     patch_dol_helper(
         dol,

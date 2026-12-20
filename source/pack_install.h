@@ -33,9 +33,18 @@
     short is finished; an installed beta that has started is made final (its backups go); one that has not started in
     several tries is undone. Tells the player on the screen what it does, and asks for nothing unless something went wrong.
 
-    Returns true if the pack's files were changed by this call.
+    `is_again': this start is the launcher's own program started anew (RRC_INSTALL_LAUNCHER, below), which is no new
+    start of the installed beta.
 */
-bool rrc_pack_install_pending(void *xfb);
+enum rrc_install_outcome
+{
+    RRC_INSTALL_NOTHING, /* nothing of the pack's was changed */
+    RRC_INSTALL_CHANGED, /* files of the pack were: what was read from them before is stale */
+    /* also files of the launcher itself: its program on the card is another one now than the one that runs, and so are
+       the files it would load next. The caller starts that program in this one's place (rrc_loader_start_launcher). */
+    RRC_INSTALL_LAUNCHER
+};
+enum rrc_install_outcome rrc_pack_install_pending(void *xfb, bool is_again);
 
 #endif
 

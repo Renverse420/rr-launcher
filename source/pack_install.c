@@ -73,7 +73,12 @@ struct install
     u64 work_total;
     u64 work_done;
     int shown_percent;
+    int moves;             /* files put somewhere or removed in this run */
+    bool launcher_changed; /* some of them the launcher's own */
 };
+
+/* The install at hand, for the helpers that only know paths (one at a time: rrc_pack_install_pending) */
+static struct install *current = NULL;
 
 #ifdef RRC_TEST_INSTALL
 /* A test build. /<launcher's folder>/.teststop has two numbers: after how many steps the launcher ends, as if it had been
@@ -100,10 +105,10 @@ static void test_step(const char *what)
 {
     test_read();
     test_steps++;
-    printf("INSTALL STEP %d: %s\n", test_steps, what);
+    rrc_test_print("INSTALL STEP %d: %s\n", test_steps, what);
     if (test_stop_after != 0 && test_steps == test_stop_after)
     {
-        printf("INSTALL: stopped by the test after step %d\n", test_steps);
+        rrc_test_print("INSTALL: stopped by the test after step %d\n", test_steps);
         exit(0);
     }
 }
@@ -262,7 +267,7 @@ static void tell(struct install *in, const char *line1, const char *line2, const
 {
 #ifdef RRC_TEST_INSTALL
     /* (a test build has nobody to press a button) */
-    printf("INSTALL TELLS: %s | %s | %s\n", line1, line2, line3);
+    rrc_test_print("INSTALL TELLS: %s | %s | %s\n", line1, line2, line3);
 #else
     char *lines[] = {(char *)line1, "", (char *)line2, (char *)line3};
     rrc_prompt_1_option(in->xfb, lines, 4, "OK");
@@ -276,7 +281,7 @@ static void stuck(struct install *in)
 {
     tell(in, "An update is only partly installed, and the SD card", "can't be written to right now. Check the card (its lock", "switch), then start the launcher again: it goes on.");
 #ifdef RRC_TEST_INSTALL
-    printf("INSTALL: stuck, the launcher ends\n");
+    rrc_test_print("INSTALL: stuck, the launcher ends\n");
 #endif
     exit(0);
 }
@@ -388,7 +393,32 @@ static bool is_plain_name(const char *name)
     return name[0] != '.';
 }
 
-/* Where an op may write: inside the pack's folder but never in the player's own files there, and the pack's XML */
+/* The launcher's own program on the card */
+static bool is_launcher_program(const char *path)
+{
+    return strcasecmp(path, RRC_PACK_APP_DOL) == 0;
+}
+
+/* One of the launcher's own files: right in its folder of apps (where its program is) or in its own folder, and none
+   of those it writes itself (their names begin with a dot; and the accepted terms) */
+static bool is_launcher_file(const char *path)
+{
+    static const char program[] = RRC_PACK_APP_DOL;
+    static const char own[] = "/" RRC_RETRO_REWIND_CHANNEL_DIR "/";
+    const char *name = NULL;
+    const char *slash = strrchr(program, '/');
+    int app_length = slash != NULL ? (int)(slash - program) + 1 : 0;
+    if (app_length > 1 && strncasecmp(path, program, app_length) == 0)
+        name = path + app_length;
+    else if (strncasecmp(path, own, sizeof(own) - 1) == 0)
+        name = path + sizeof(own) - 1;
+    if (name == NULL || name[0] == '\0' || name[0] == '.' || strchr(name, '/') != NULL)
+        return false;
+    return strcasecmp(name, "accept.txt") != 0;
+}
+
+/* Where an op may write: inside the pack's folder but never in the player's own files there, and the pack's XML; an op
+   that says it is the launcher's: one of the launcher's own files */
 static bool target_allowed(const struct rrc_install_op *op)
 {
     static const char root[] = "/" RRC_RETRO_REWIND_BASE_DIR "/";
@@ -408,7 +438,7 @@ static bool target_allowed(const struct rrc_install_op *op)
             return false; /* no empty parts, no ".", "..", no hidden names */
     }
     if (op->flags & RRC_INSTALL_OP_LAUNCHER)
-        return false; /* (not yet: the launcher's own files) */
+        return is_launcher_file(t);
     if (strcasecmp(t, RRC_RIIVO_XML_PATH) == 0)
         return true;
     if (strncasecmp(t, root, sizeof(root) - 1) != 0)
@@ -649,7 +679,7 @@ static bool move_file(const char *from, const char *to)
 #ifdef RRC_TEST_INSTALL
     test_read();
     test_moves++;
-    printf("INSTALL MOVE %d: %s -> %s\n", test_moves, from, to);
+    rrc_test_print("INSTALL MOVE %d: %s -> %s\n", test_moves, from, to);
     if (test_cut_move != 0 && test_moves == test_cut_move)
     {
         /* as after a cut between the rename's two writes: the new name is there, the old one still is too */
@@ -663,11 +693,15 @@ static bool move_file(const char *from, const char *to)
             fclose(src);
         if (dst != NULL)
             fclose(dst);
-        printf("INSTALL: stopped by the test in the middle of move %d (%s -> %s)\n", test_moves, from, to);
+        rrc_test_print("INSTALL: stopped by the test in the middle of move %d (%s -> %s)\n", test_moves, from, to);
         exit(0);
     }
 #endif
-    return rename(from, to) == 0;
+    if (rename(from, to) != 0)
+        return false;
+    if (current != NULL)
+        current->moves++;
+    return true;
 }
 
 /*
@@ -723,6 +757,7 @@ static bool finish_untwin(struct install *in, int i)
         remove(old);
     if (path_exists(op->target) || (has_source_copy && path_exists(src)) || (has_old_copy && path_exists(old)))
         return false;
+    in->moves++;
 
     if (has_source_copy)
     {
@@ -861,6 +896,26 @@ static bool commit_op(struct install *in, int i)
     return true;
 }
 
+/*
+    The order of a pass: the pack's files as the list has them, then the launcher's own, and of those its program last.
+    Until that one is in place, a start after a cut is the old program's, which goes on from here; after it, the new
+    one's, which finds the rest done. (The program that runs is in memory: its file can be replaced under it. But what
+    it loads later, its runtime-ext and its loader, has to be its own version's: after a pass that moved any of the
+    launcher's files, the launcher starts its program from the card anew, see rrc_pack_install_pending.)
+
+    What this can't cover: between the two renames that replace the program (the old one away, the new one into place)
+    the card has no program, and nothing starts by itself after a cut right there. Whichever version of the program
+    somebody then puts there by hand goes on from the markers: the op takes a file that is the old one or the new one
+    for what it is, and one that is neither makes the pass fail, which undoes it.
+*/
+static int op_stage(const struct install *in, int i)
+{
+    const struct rrc_install_op *op = &in->ops[i];
+    if (!(op->flags & RRC_INSTALL_OP_LAUNCHER))
+        return 0;
+    return is_launcher_program(op->target) ? 2 : 1;
+}
+
 static bool commit(struct install *in)
 {
     char folder[PATH_MAX_LENGTH];
@@ -869,11 +924,19 @@ static bool commit(struct install *in)
 
     /* (a second line, in the console's next row: a cut is finished at the next start, but nobody should try it) */
     set_action(in, "installing\n  Please don't turn the console off.");
-    for (int i = 0; i < in->head->op_count; i++)
+    for (int stage = 0; stage < 3; stage++)
     {
-        if (!commit_op(in, i))
-            return false;
-        add_work(in, 0x8000);
+        for (int i = 0; i < in->head->op_count; i++)
+        {
+            if (op_stage(in, i) != stage)
+                continue;
+            int moves_before = in->moves;
+            if (!commit_op(in, i))
+                return false;
+            if (stage != 0 && in->moves != moves_before)
+                in->launcher_changed = true;
+            add_work(in, 0x8000);
+        }
     }
 
     /* Updates that ran on top of the pack belong to the beta it was: no loader may ever take them for this one */
@@ -914,6 +977,7 @@ static bool undo_op(struct install *in, int i)
                 remove(op->target);
                 if (path_exists(op->target))
                     return false;
+                in->moves++;
             }
             test_step("new file removed");
         }
@@ -933,6 +997,7 @@ static bool undo_op(struct install *in, int i)
                 remove(op->target);
                 if (path_exists(op->target))
                     return false;
+                in->moves++;
             }
         }
         remove(none);
@@ -946,11 +1011,19 @@ static bool undo_op(struct install *in, int i)
 static bool undo(struct install *in)
 {
     set_action(in, "putting the old files back\n  Please don't turn the console off.");
-    for (int i = in->head->op_count - 1; i >= 0; i--)
+    for (int stage = 2; stage >= 0; stage--)
     {
-        if (!undo_op(in, i))
-            return false;
-        add_work(in, 0x8000);
+        for (int i = in->head->op_count - 1; i >= 0; i--)
+        {
+            if (op_stage(in, i) != stage)
+                continue;
+            int moves_before = in->moves;
+            if (!undo_op(in, i))
+                return false;
+            if (stage != 0 && in->moves != moves_before)
+                in->launcher_changed = true;
+            add_work(in, 0x8000);
+        }
     }
     return true;
 }
@@ -1001,7 +1074,7 @@ static void total_work(struct install *in, bool with_checks)
     in->shown_percent = -1;
 }
 
-bool rrc_pack_install_pending(void *xfb)
+enum rrc_install_outcome rrc_pack_install_pending(void *xfb, bool is_again)
 {
     bool is_there;
     u8 *all = read_list(&is_there);
@@ -1015,7 +1088,7 @@ bool rrc_pack_install_pending(void *xfb)
             if (was_started)
             {
 #ifdef RRC_TEST_INSTALL
-                printf("INSTALL TELLS: the list of an install that had begun can no longer be read\n");
+                rrc_test_print("INSTALL TELLS: the list of an install that had begun can no longer be read\n");
 #else
                 char *lines[] = {"An update was being installed, and its list",
                                  "on the SD card can no longer be read.",
@@ -1030,7 +1103,7 @@ bool rrc_pack_install_pending(void *xfb)
         }
         else
             remove_leftovers();
-        return false;
+        return RRC_INSTALL_NOTHING;
     }
 
     struct install in;
@@ -1040,6 +1113,7 @@ bool rrc_pack_install_pending(void *xfb)
     in.ops = (struct rrc_install_op *)(all + sizeof(struct rrc_install_header) + in.head->source_count * sizeof(struct rrc_install_source));
     in.xfb = xfb;
     in.buffer = malloc(COPY_BUFFER);
+    current = &in;
     bool changed = false;
 
     bool is_undoing = marker_exists(RRC_INSTALL_UNDO_FILE);
@@ -1153,6 +1227,8 @@ bool rrc_pack_install_pending(void *xfb)
             end_install(&in, true);
             goto done;
         }
+        if (is_again)
+            goto done; /* (this program started anew after it replaced its own files: the same start of the game as before) */
         int starts = count_starts();
         int limit = level >= RRC_INSTALL_GOOD_TITLE ? RRC_INSTALL_MAX_STARTS_TITLE : RRC_INSTALL_MAX_STARTS;
         if (starts + 1 >= limit)
@@ -1173,9 +1249,10 @@ bool rrc_pack_install_pending(void *xfb)
     }
 
 done:
+    current = NULL;
     free(in.buffer);
     free(all);
-    return changed;
+    return in.launcher_changed ? RRC_INSTALL_LAUNCHER : changed ? RRC_INSTALL_CHANGED : RRC_INSTALL_NOTHING;
 }
 
 #endif

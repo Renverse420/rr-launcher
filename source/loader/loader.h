@@ -67,4 +67,12 @@ void rrc_loader_get_runtime_ext_path(char region, char *out);
  */
 void rrc_loader_load(struct rrc_dol *dol, struct rrc_settingsfile *settings, void *bi2_dest, u32 mem1_hi, u32 mem2_hi, char region);
 
+#ifdef RRC_PACK_APP_DOL
+/*
+    Pack mode: starts the launcher's own program from the SD card in the running one's place, with this program's arguments
+    (main's) and `extra'. Returns only if that program can't be started.
+*/
+void rrc_loader_start_launcher(int argc, char **argv, const char *extra);
+#endif
+
 #endif

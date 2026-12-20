@@ -18,6 +18,7 @@
 */
 
 #include "pack.h"
+#include "console.h"
 
 #ifdef RRC_PACK_PULSAR
 
@@ -97,7 +98,7 @@ bool rrc_pack_restart_requested(int argc, char **argv)
         remove(RRC_PACK_RESTART_ATTEMPT);
 #endif
 #ifdef RRC_TEST_INSTALL
-    printf("RESTART: note %d, with content %d, argument %d of %d: %s\n", noted, promises_argument, by_game, argc,
+    rrc_test_print("RESTART: note %d, with content %d, argument %d of %d: %s\n", noted, promises_argument, by_game, argc,
            rrc_pack_is_restart ? "the game's own start" : (noted ? "a note left over" : "a start by hand"));
 #endif
     return rrc_pack_is_restart;
