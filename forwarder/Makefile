@@ -1,0 +1,30 @@
+# The forwarder: the program of a channel (a WAD's), which does nothing but start the launcher from the SD card
+# (the pack's RRC_PACK_APP_DOL, sd:/apps/<launcher>/boot.dol). The channel then never has to change when the launcher does.
+#   make PACK=luminous     ->  forwarder-luminous.dol
+ifeq ($(strip $(DEVKITPPC)),)
+$(error "Please set DEVKITPPC in your environment. export DEVKITPPC=<path to>devkitPPC")
+endif
+include $(DEVKITPPC)/wii_rules
+
+PACK ?= luminous
+BUILD := build-$(PACK)
+CFLAGS := -include ../packs/$(PACK).h -O2 -Wall $(MACHDEP) -I$(LIBOGC_INC) -I../shared
+LDFLAGS := -g $(MACHDEP) -L$(LIBOGC_LIB) -Wl,-Map,$(BUILD)/forwarder.map
+LIBS := -lfat -logc -lm
+OFILES := $(BUILD)/main.o $(BUILD)/stub.o
+
+.PHONY: all clean
+all: forwarder-$(PACK).dol
+
+$(BUILD):
+	@mkdir -p $@
+$(BUILD)/%.o: source/%.c ../packs/$(PACK).h | $(BUILD)
+	$(CC) $(CFLAGS) -c $< -o $@
+$(BUILD)/%.o: source/%.S | $(BUILD)
+	$(CC) $(CFLAGS) -x assembler-with-cpp -c $< -o $@
+forwarder-$(PACK).elf: $(OFILES)
+	$(CC) $(OFILES) $(LDFLAGS) $(LIBS) -o $@
+forwarder-$(PACK).dol: forwarder-$(PACK).elf
+	elf2dol $< $@
+clean:
+	@rm -fr $(BUILD) forwarder-$(PACK).elf forwarder-$(PACK).dol

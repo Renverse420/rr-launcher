@@ -5,3 +5,8 @@
 /.vscode/settings.json
 runtime-ext/build
 /build-*
+
+# the forwarder (forwarder/Makefile)
+forwarder/build-*/
+forwarder/*.elf
+forwarder/*.dol
