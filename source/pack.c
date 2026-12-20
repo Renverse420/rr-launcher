@@ -25,6 +25,8 @@
 #include <string.h>
 #include <unistd.h>
 
+#include <packblock.h>
+
 int rrc_pack_read_version(char *name, int name_size)
 {
     if (name_size > 0)
@@ -67,15 +69,38 @@ int rrc_pack_read_version(char *name, int name_size)
 
 bool rrc_pack_is_restart = false;
 
-bool rrc_pack_restart_requested(void)
+bool rrc_pack_restart_requested(int argc, char **argv)
 {
+    bool by_game = false;
+    for (int i = 1; i < argc; i++)
+    {
+        if (argv[i] != NULL && strcmp(argv[i], RRC_PACK_RESTART_ARGUMENT) == 0)
+            by_game = true;
+    }
+
+    bool noted = false;
+    bool promises_argument = false;
     FILE *note = fopen(RRC_PACK_RESTART_NOTE, "r");
-    if (!note)
-        return false;
-    fclose(note);
-    remove(RRC_PACK_RESTART_NOTE);
-    rrc_pack_is_restart = true;
-    return true;
+    if (note)
+    {
+        noted = true;
+        promises_argument = fgetc(note) != EOF;
+        fclose(note);
+        remove(RRC_PACK_RESTART_NOTE);
+    }
+
+    // An empty note is an older game's, which has no other way to say it. One with something in it without the
+    // argument was left by a restart that never got here.
+    rrc_pack_is_restart = by_game || (noted && !promises_argument);
+#ifdef RRC_PACK_RESTART_ATTEMPT
+    if (by_game)
+        remove(RRC_PACK_RESTART_ATTEMPT);
+#endif
+#ifdef RRC_TEST_INSTALL
+    printf("RESTART: note %d, with content %d, argument %d of %d: %s\n", noted, promises_argument, by_game, argc,
+           rrc_pack_is_restart ? "the game's own start" : (noted ? "a note left over" : "a start by hand"));
+#endif
+    return rrc_pack_is_restart;
 }
 
 void rrc_pack_resolve_path(const char *in, char *out, int out_size)

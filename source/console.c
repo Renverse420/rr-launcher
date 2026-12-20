@@ -29,6 +29,7 @@
 #include "update/update.h"
 #endif
 #include "console.h"
+#include "gui.h"
 #include "util.h"
 #include "version.h"
 
@@ -93,14 +94,21 @@ int rrc_con_centered_text_start_column(char *text)
 }
 
 #ifdef RRC_PACK_PULSAR
+static bool is_version_read = false;
+
+void rrc_con_refresh_version()
+{
+    is_version_read = false;
+    rrc_con_clear_line(rrc_con_get_rows() - 2);
+}
+
 // The pack's beta (its Binaries/Version.txt) and the launcher's own version, bottom right
 void rrc_con_display_version()
 {
     static char vertext[32] = "";
-    static bool is_read = false;
-    if (!is_read)
+    if (!is_version_read)
     {
-        is_read = true;
+        is_version_read = true;
         char name[24];
         if (rrc_pack_read_version(name, sizeof(name)) > 0)
             snprintf(vertext, sizeof(vertext), "%s", name);
@@ -145,6 +153,17 @@ void rrc_con_display_version()
 }
 #endif
 
+#ifdef RRC_PACK_PULSAR
+// The progress row is left to a drawn bar (rrc_con_print_state draws it when all text is out), the number goes under it
+void rrc_con_display_progress_bar()
+{
+    printf(RRC_CON_ANSI_CLR);
+    rrc_con_clear_line(_RRC_PROGRESS_ROW);
+    rrc_con_clear_line(_RRC_PROGRESS_ROW + 1);
+    rrc_con_cursor_seek_to(_RRC_PROGRESS_ROW + 1, RRC_CON_EDGE_PAD);
+    printf("%i%c", rrc_con_progress_percent, '%');
+}
+#else
 void rrc_con_display_progress_bar()
 {
     printf(RRC_CON_ANSI_CLR);
@@ -184,6 +203,7 @@ void rrc_con_display_progress_bar()
     rrc_con_cursor_seek_to(_RRC_PROGRESS_ROW + 1, RRC_CON_EDGE_PAD);
     printf("%i%c", rrc_con_progress_percent, '%');
 }
+#endif
 
 void rrc_con_display_action()
 {
@@ -199,6 +219,12 @@ void rrc_con_print_state()
     rrc_con_display_version();
     rrc_con_display_progress_bar();
     rrc_con_display_action();
+#ifdef RRC_PACK_PULSAR
+    // Last, and after the text has really gone to the screen: the console owns its rows, and what it prints later
+    // in this one wipes what was drawn there (which is what a new state then does first, above).
+    fflush(stdout);
+    rrc_gui_draw_bar(_RRC_PROGRESS_ROW, rrc_con_progress_percent);
+#endif
 }
 
 void rrc_con_clear_line(int row)

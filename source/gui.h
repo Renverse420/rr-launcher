@@ -75,6 +75,12 @@ void rrc_gui_display_con(void *xfb, bool clear_console);
 int rrc_gui_display_banner(void *xfb);
 
 /*
+    Draws a progress bar into the console's row `row' (as rrc_con_cursor_seek_to counts them), over its whole width: a frame, and inside it
+    `percent' of the way filled. The console's own text of that row is gone afterwards, and printing into the row wipes the bar.
+*/
+void rrc_gui_draw_bar(int row, int percent);
+
+/*
     Using the preferred video mode seems to not work for some configurations.
 
     Define our own subset of supported resolutions.

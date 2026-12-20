@@ -45,7 +45,9 @@
 #include "../versionutils.h"
 #include <bitflags.h>
 #include <packblock.h>
+#include <version.h>
 #include "../pack.h"
+#include "../pack_install.h"
 
 bool rrc_signature_written()
 {
@@ -322,6 +324,11 @@ void rrc_loader_load(struct rrc_dol *dol, struct rrc_settingsfile *settings, voi
     pack_block->flags = rrc_pack_is_restart ? RRC_PACK_FLAG_RESTARTED : 0;
     pack_block->launcher_dol = block_launcher_dol;
     pack_block->restart_note = block_restart_note;
+    pack_block->features = RRC_PACK_FEATURE_FREE;
+#ifdef RRC_PACK_INSTALLS
+    pack_block->features |= RRC_PACK_FEATURE_INSTALL;
+#endif
+    pack_block->launcher_version = (_RRC_INTERNAL_VERSION_MAJOR << 16) | (_RRC_INTERNAL_VERSION_MINOR << 8) | _RRC_INTERNAL_VERSION_PATCH;
     rrc_invalidate_cache((void *)pack_block, sizeof(struct rrc_pack_block));
 #endif
 

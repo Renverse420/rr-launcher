@@ -74,9 +74,13 @@ void rrc_gui_xfb_alloc(void **xfb, bool sys_stdio_report)
     VIDEO_SetBlack(true);
 }
 
+/* The screen the console is drawn in right now, for what is drawn beside its text (rrc_gui_draw_bar) */
+static void *console_xfb = NULL;
+
 void rrc_gui_display_con(void *xfb, bool clear_console)
 {
     GXRModeObj *rmode = rrc_gui_get_video_mode();
+    console_xfb = xfb;
 
     // Set up the video registers with the chosen mode
     VIDEO_Configure(rmode);
@@ -124,6 +128,94 @@ void rrc_gui_display_con(void *xfb, bool clear_console)
             _RRC_GUI_CON_WIDTH_4_3,
             _RRC_GUI_CON_HEIGHT_4_3,
             rmode->fbWidth * VI_DISPLAY_PIX_SZ);
+    }
+}
+
+/* Two neighbouring pixels of the screen, which holds brightness for each and colour for the pair */
+static u32 pixel_pair(int r, int g, int b)
+{
+    int y = (77 * r + 150 * g + 29 * b) >> 8;
+    int cb = ((-43 * r - 85 * g + 128 * b) >> 8) + 128;
+    int cr = ((128 * r - 107 * g - 21 * b) >> 8) + 128;
+    y = 16 + ((y * 219) >> 8);
+    cb = 16 + (((cb < 0 ? 0 : cb > 255 ? 255 : cb) * 224) >> 8);
+    cr = 16 + (((cr < 0 ? 0 : cr > 255 ? 255 : cr) * 224) >> 8);
+    return ((u32)y << 24) | ((u32)cb << 16) | ((u32)y << 8) | (u32)cr;
+}
+
+#define _RRC_GUI_BAR_PAD 16
+#define _RRC_GUI_BAR_HEIGHT 12
+
+void rrc_gui_draw_bar(int row, int percent)
+{
+    if (console_xfb == NULL)
+        return;
+    GXRModeObj *rmode = rrc_gui_get_video_mode();
+    /* (the console's cells are 8 x 16 pixels) */
+    int x0 = (_RRC_GUI_CON_START_X_4_3 + _RRC_GUI_BAR_PAD) & ~1;
+    int x1 = (_RRC_GUI_CON_START_X_4_3 + 502 - _RRC_GUI_BAR_PAD) & ~1;
+    /* (rows as the console's cursor counts them: its first one is 1) */
+    int y0 = _RRC_GUI_CON_START_Y_4_3 + (row - 1) * 16 + (16 - _RRC_GUI_BAR_HEIGHT) / 2;
+    if (x1 > rmode->fbWidth || y0 < 0 || y0 + _RRC_GUI_BAR_HEIGHT > rmode->xfbHeight)
+        return;
+    if (percent < 0)
+        percent = 0;
+    if (percent > 100)
+        percent = 100;
+
+    int inner0 = x0 + 4, inner1 = x1 - 4;
+    int filled = inner0 + (((inner1 - inner0) * percent / 100) & ~1);
+
+    /* From magenta at the start through violet, blue and cyan to green at the end: the hue goes from 310 to 135 degrees
+       (with 240 steps to a sector of 60 degrees: 1240 down to 540), at a fixed strength and brightness. */
+    int hue = 1240 - 7 * percent;
+    int sector = hue / 240, f = hue % 240;
+    int v = 245, p = 39, q = v - (v - p) * f / 240, u = p + (v - p) * f / 240;
+    int fill_r, fill_g, fill_b;
+    switch (sector)
+    {
+    case 2:
+        fill_r = p, fill_g = v, fill_b = u;
+        break;
+    case 3:
+        fill_r = p, fill_g = q, fill_b = v;
+        break;
+    case 4:
+        fill_r = u, fill_g = p, fill_b = v;
+        break;
+    default:
+        fill_r = v, fill_g = p, fill_b = q;
+        break;
+    }
+    u32 *screen = (u32 *)console_xfb;
+    int pairs_per_row = rmode->fbWidth / 2;
+    for (int y = 0; y < _RRC_GUI_BAR_HEIGHT; y++)
+    {
+        u32 *line = screen + (y0 + y) * pairs_per_row;
+        bool is_edge_row = y < 2 || y >= _RRC_GUI_BAR_HEIGHT - 2;
+        for (int x = x0; x < x1; x += 2)
+        {
+            u32 colour;
+            if (is_edge_row || x < x0 + 2 || x >= x1 - 2)
+                colour = pixel_pair(214, 214, 224); /* the frame */
+            else if (x < inner0 || x >= inner1 || y < 3 || y >= _RRC_GUI_BAR_HEIGHT - 3)
+                colour = pixel_pair(0, 0, 0); /* a thin gap inside it */
+            else if (x < filled)
+            {
+                /* one colour for how far it is, lighter along the top (the game's own download bar does the same) */
+                int r = fill_r, g = fill_g, b = fill_b;
+                if (y < 5)
+                {
+                    r += (255 - r) * 2 / 5;
+                    g += (255 - g) * 2 / 5;
+                    b += (255 - b) * 2 / 5;
+                }
+                colour = pixel_pair(r, g, b);
+            }
+            else
+                colour = pixel_pair(30, 30, 36); /* not yet */
+            line[x / 2] = colour;
+        }
     }
 }
 

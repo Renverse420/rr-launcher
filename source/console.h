@@ -93,6 +93,9 @@ int rrc_con_centered_text_start_column(char *text);
 
 void rrc_con_display_version();
 
+/* The pack's version is read from the card once and kept: after its files have changed (pack_install.c), read it again */
+void rrc_con_refresh_version();
+
 void rrc_con_display_progress_bar();
 
 void rrc_con_display_action();

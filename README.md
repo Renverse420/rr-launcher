@@ -27,7 +27,11 @@ Changes to the original (2026-12-20), all behind `RRC_PACK_PULSAR` or a pack's o
 - The launcher refuses a pack whose `Binaries/Version.txt` is older than the first one that knows the launcher (`RRC_PACK_MIN_VERSION`), with a way past it.
 - A `Loader.pul` in the launcher's own folder is used in place of the pack's (a pack can bring one that finds its downloaded updates on the SD card without Riivolution).
 - The game can restart itself through the launcher (0.9.1): the block names the launcher's own `boot.dol` on the card, the game loads and starts it in its own place after leaving a note (`RRC_PACK_RESTART_NOTE`), and the launcher then starts the game again without its countdown and tells it so (`RRC_PACK_FLAG_RESTARTED`).
-- runtime-ext's table of SD card functions has a 13th entry, `unlink` (all builds; Retro Rewind's code uses the first twelve).
+- What the game has downloaded is installed (0.10.0). A pack that names its update folder (`RRC_PACK_UPDATE_DIR` in `packs/<pack>.h`) gets `source/pack_install.c`: its game, when started by a launcher that says it can (`RRC_PACK_FEATURE_INSTALL` in the block's `features`), leaves an install list next to the files it downloaded (`shared/packinstall.h`), and the launcher puts them into the pack's folder before it reads anything of the pack. Every stored file is checked against its SHA-256 first (`source/sha256.c`); the files are moved, not copied; the old ones are kept until the new beta has reached its main menu; a cut at any point is finished at the next start, also one in the middle of a rename; a beta that doesn't start in three tries is undone, and the game is told. `RRC_PACK_INSTALL_KEEP` names a folder inside the pack's that is never written to (the player's own files).
+- The block's two reserved words are `features` and `launcher_version` now; its version is still 1, so a game that only knows 0.9.1's block works as before.
+- The restart note alone no longer says that the game restarted itself: a note with something in it promises the argument `restart` (`RRC_PACK_RESTART_ARGUMENT`), which the game passes the way the Homebrew Channel passes arguments. A note that a failed restart left behind is then not taken for a restart. An empty note counts as before (games from before that).
+- In pack mode the progress line is a drawn bar (`rrc_gui_draw_bar`).
+- runtime-ext's table of SD card functions has a 13th entry, `unlink` (all builds; Retro Rewind's code uses the first twelve), and in pack mode a 14th, the card's free space in KB (`RRC_PACK_FEATURE_FREE`).
 - **NTSC-K** (all builds): `runtime-ext/linker-K.ld` and the Korean disc's addresses in `source/loader/loader_addrs.h`.
 - **Newer devkitPro** (all builds; found with devkitPPC r48 / libogc 3.2.1):
   - `source/time.h` takes `gettime` and `diff_msec` from libogc's header: they are inline functions there since libogc 3.
@@ -48,7 +52,7 @@ gives `build-luminous/release`: `apps/LuminousLauncher` (for the Homebrew Channe
 
 The packs' builds share `runtime-ext/build` and the files in the root folder, which don't notice another `PACK`: run `make PACK=<pack> clean` in between.
 
-Test builds: `EXTRA_CFLAGS=-DRRC_STDIO_REPORT=1` sends what the launcher prints to the debug log (Dolphin shows it when the `.elf` is started with its debugger on); `EXTRA_CFLAGS=-DRRC_TEST_MENU=1` opens the settings at once.
+Test builds: `EXTRA_CFLAGS=-DRRC_STDIO_REPORT=1` sends what the launcher prints to the debug log (Dolphin shows it when the `.elf` is started with its debugger on); `EXTRA_CFLAGS=-DRRC_TEST_MENU=1` opens the settings at once; `EXTRA_CFLAGS=-DRRC_TEST_INSTALL=1` prints each step of an install, asks nothing, and ends the launcher where the card's `<launcher's folder>/.teststop` says (`source/pack_install.c`), as if it had been cut off there.
 
 ### Motivation
 

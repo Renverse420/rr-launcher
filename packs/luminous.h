@@ -37,6 +37,16 @@
 #define RRC_PACK_APP_DOL "/apps/LuminousLauncher/boot.dol"
 #define RRC_PACK_RESTART_NOTE "/" RRC_RETRO_REWIND_CHANNEL_DIR "/.restart"
 
+/* Updates the game has downloaded are installed by the launcher (shared/packinstall.h, source/pack_install.c): the folder
+   the game keeps them in, and the folder inside the pack's that is the player's own and is never written to */
+#define RRC_PACK_UPDATE_DIR "/LumRedux/Update"
+#define RRC_PACK_INSTALL_KEEP "My Stuff"
+
+/* The game's own note that it has tried to restart itself, which it deletes when it runs again (PulsarEngine/Update/Restart.cpp).
+   The launcher deletes it when the game's start argument shows that the restart arrived: if the beta that is then
+   installed doesn't start, the old one must not find the note and believe that restarts fail on this console. */
+#define RRC_PACK_RESTART_ATTEMPT RRC_PACK_UPDATE_DIR "/Restart.pul"
+
 #define RRC_PACK_BANNER "../packs/luminous/banner4_3.png"
 
 #endif

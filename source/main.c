@@ -46,6 +46,7 @@
 #include "settings.h"
 #ifdef RRC_PACK_PULSAR
 #include "pack.h"
+#include "pack_install.h"
 #else
 #include "update/versionsfile.h"
 #include "update/update.h"
@@ -217,6 +218,15 @@ int main(int argc, char **argv)
         // it is initialized with defaults and we can continue with that.
     }
 
+#ifdef RRC_PACK_INSTALLS
+    // An update that the game has downloaded goes into the pack's folder before anything of the pack is read: its version,
+    // its XML, its files. Also what is left to do about an earlier one (finishing it, making it final, undoing it).
+    if (rrc_pack_install_pending(xfb))
+    {
+        rrc_con_refresh_version();
+    }
+#endif
+
     bool crashed = false;
 #ifndef RRC_PACK_PULSAR // (a pack's game has its own crash screen and leaves no note for the launcher)
     if (rrc_launched_after_crash())
@@ -274,7 +284,7 @@ int main(int argc, char **argv)
     bool loaded_from_rr = false;
     // The game restarted itself into the launcher (it has downloaded an update): straight on, no countdown, no settings.
     // The code that did this knows the launcher, whatever the pack underneath says.
-    bool restart_requested = rrc_pack_restart_requested();
+    bool restart_requested = rrc_pack_restart_requested(argc, argv);
 
     // The pack's game downloads its updates itself. What the launcher checks: that the pack's code knows the launcher at all.
     char pack_name[24];

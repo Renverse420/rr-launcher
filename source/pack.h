@@ -37,10 +37,11 @@
 int rrc_pack_read_version(char *name, int name_size);
 
 /*
-    Whether the game restarted itself into the launcher (it leaves RRC_PACK_RESTART_NOTE first): true once, the note is deleted.
+    Whether the game restarted itself into the launcher (it leaves RRC_PACK_RESTART_NOTE first, and from the betas that can,
+    passes RRC_PACK_RESTART_ARGUMENT: shared/packblock.h): true once, the note is deleted. `argc' and `argv' are main's.
     The launcher then starts the game again without its countdown.
 */
-bool rrc_pack_restart_requested(void);
+bool rrc_pack_restart_requested(int argc, char **argv);
 /* What it answered, for the block that the game is given (loader.c) */
 extern bool rrc_pack_is_restart;
 

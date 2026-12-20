@@ -62,7 +62,24 @@ struct sd_vtable
     void *errno_;
     // Not in Retro Rewind's table of twelve: for the pack mode (packs/), whose game deletes files of its own (shared/packblock.h)
     void *unlink;
+    // The 14th (0.10.0, RRC_PACK_FEATURE_FREE): the pack's game asks before it downloads an update
+    void *free_kb;
 };
+
+// The free space on the card in KB, -1 if it can't be told. (No division: there is no library for 64 bits here.)
+int SD_free_kb()
+{
+    struct statvfs info;
+    memset(&info, 0, sizeof(info));
+    if (SD_statvfs("/", &info) != 0 || info.f_frsize == 0)
+        return -1;
+    u64 kb;
+    if (info.f_frsize >= 1024)
+        kb = (u64)info.f_bfree * (info.f_frsize >> 10);
+    else
+        kb = ((u64)info.f_bfree * info.f_frsize) >> 10;
+    return kb > 0x7FFFFFFF ? 0x7FFFFFFF : (int)kb;
+}
 
 int SD_errno()
 {
@@ -83,6 +100,7 @@ __attribute__((section(".sd_vtable"), used)) static struct sd_vtable __sd_vtable
     .seek = SD_seek,
     .errno_ = SD_errno,
     .unlink = SD_unlink,
+    .free_kb = SD_free_kb,
 };
 
 int _start()

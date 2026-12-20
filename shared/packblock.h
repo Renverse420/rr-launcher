@@ -35,6 +35,20 @@
 /* This start of the game was asked for by the game itself (it left the restart note): its restart has worked */
 #define RRC_PACK_FLAG_RESTARTED 1
 
+/*
+    How the launcher knows that. The game leaves the note (`restart_note') and starts the launcher's program. A note that is
+    empty is all an older game gives (Luminous Redux Betas 127 and 128): its being there counts. But it is also there after a
+    restart that never arrived (a console that went to the Wii Menu instead), when the launcher is next started by hand. So a
+    newer game writes something into the note, and passes the launcher's program this argument when it starts it, the way the
+    Homebrew Channel passes arguments (libogc's __system_argv): nothing but the game's own start puts it there. A note with
+    something in it and no argument is a leftover, and that start is not a restart.
+*/
+#define RRC_PACK_RESTART_ARGUMENT "restart"
+
+/* What this launcher can do beyond starting the game (`features', zero before 0.10.0) */
+#define RRC_PACK_FEATURE_INSTALL 1 /* it installs an update the game leaves as an install list (shared/packinstall.h) */
+#define RRC_PACK_FEATURE_FREE 2    /* runtime-ext's table has a 14th function: the free space on the card */
+
 struct rrc_pack_block
 {
     u32 magic;
@@ -49,7 +63,9 @@ struct rrc_pack_block
        reserved and zero): the game then asks the player to restart by hand. */
     const char *launcher_dol;
     const char *restart_note;
-    u32 reserved[2];
+    /* Both zero in a launcher from before 0.10.0 (the fields were reserved) */
+    u32 features;         /* RRC_PACK_FEATURE_... */
+    u32 launcher_version; /* (major << 16) | (minor << 8) | patch: 0x000A00 is 0.10.0 */
 };
 
 #endif
