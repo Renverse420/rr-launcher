@@ -47,6 +47,11 @@
    installed doesn't start, the old one must not find the note and believe that restarts fail on this console. */
 #define RRC_PACK_RESTART_ATTEMPT RRC_PACK_UPDATE_DIR "/Restart.pul"
 
+/* The screen behind the console (640 x 480; packs/luminous/make_banner.py makes both from the pack's own menu textures): for a
+   4:3 screen, and drawn wider and squeezed for a console set to 16:9. The same two files in the pack's folder on the card
+   are used in their place: the look can then change with a beta. */
 #define RRC_PACK_BANNER "../packs/luminous/banner4_3.png"
+#define RRC_PACK_BANNER_WIDE "../packs/luminous/banner16_9.png"
+#define RRC_PACK_LOOK_DIR "/" RRC_RETRO_REWIND_BASE_DIR "/Launcher"
 
 #endif

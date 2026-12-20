@@ -111,6 +111,10 @@ int main(int argc, char **argv)
     // NOTE: We can't call any kind of printf before initialising libfat
     struct rrc_result sdinit_res = rrc_sd_init();
     rrc_result_error_check_error_fatal(sdinit_res);
+#ifdef RRC_PACK_PULSAR
+    // The pack's own picture for this screen, if it has one on the card (until here: the one that is built in)
+    rrc_gui_load_pack_banner(xfb);
+#endif
 
     errno = 0;
 
@@ -224,6 +228,8 @@ int main(int argc, char **argv)
     if (rrc_pack_install_pending(xfb))
     {
         rrc_con_refresh_version();
+        // (the update may have brought the pack another picture for this screen)
+        rrc_gui_load_pack_banner(xfb);
     }
 #endif
 

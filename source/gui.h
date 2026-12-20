@@ -74,6 +74,15 @@ void rrc_gui_display_con(void *xfb, bool clear_console);
 */
 int rrc_gui_display_banner(void *xfb);
 
+#ifdef RRC_PACK_PULSAR
+/*
+    Pack mode, once the SD card is there (and again when the pack's files have changed): if the pack has its own picture for
+    the launcher's screen (RRC_PACK_LOOK_DIR), it takes the built-in one's place from now on, and is drawn on `xfb' around
+    the console, whose text stays as it is.
+*/
+void rrc_gui_load_pack_banner(void *xfb);
+#endif
+
 /*
     Draws a progress bar into the console's row `row' (as rrc_con_cursor_seek_to counts them), over its whole width: a frame, and inside it
     `percent' of the way filled. The console's own text of that row is gone afterwards, and printing into the row wipes the bar.

@@ -23,3 +23,10 @@
 	.balign 32
 banner4_3:
 	.incbin RRC_PACK_BANNER
+
+#ifdef RRC_PACK_BANNER_WIDE
+	.globl banner16_9
+	.balign 32
+banner16_9:
+	.incbin RRC_PACK_BANNER_WIDE
+#endif

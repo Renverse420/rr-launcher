@@ -54,6 +54,10 @@ static const char *const labels[ENTRY_COUNT] = {"Launch Game", "Save folder", "S
 /* rows from RRC_SETTINGS_ROW_START: an empty one above each entry but the first, two lines under the save folder for where it is */
 static const int rows[ENTRY_COUNT] = {0, 2, 6, 8};
 static const char cursor_icon[] = ">> ";
+/* The chosen entry is a light bar across its row with dark text; the others plain. (Whole sequences: the console of
+   libogc 3 takes the 0 in "37;0m" for "everything back to normal", so the two halves of a colour pair can't be combined.) */
+static const char colours_chosen[] = "\x1b[0m\x1b[47m\x1b[30m";
+static const char colours_plain[] = "\x1b[0m";
 
 static bool ask_to_save(void *xfb)
 {
@@ -106,25 +110,19 @@ enum rrc_settings_result rrc_settings_display(void *xfb, struct rrc_settingsfile
         for (int i = 0; i < ENTRY_COUNT; i++)
         {
             int row = RRC_SETTINGS_ROW_START + rows[i];
+            bool is_selected = selected == i;
+            // (the row is emptied in the colours it gets: that is the bar)
+            printf("%s", is_selected ? colours_chosen : colours_plain);
             rrc_con_clear_line(row);
             rrc_con_cursor_seek_to(row, 0);
-
-            bool is_selected = selected == i;
-            if (is_selected)
-                printf(RRC_CON_ANSI_FG_BRIGHT_WHITE "%s", cursor_icon);
-            else
-                printf("%*s", (int)strlen(cursor_icon), "");
-
-            printf("%s  ", labels[i]);
+            printf("%s%s  ", is_selected ? cursor_icon : "   ", labels[i]);
 
             if (i == ENTRY_SAVE_FOLDER)
             {
                 mxml_node_t *choice = rrc_pack_choice(xml_top, stored_settings->save_choice);
                 const char *name = choice != NULL ? mxmlElementGetAttr(choice, "name") : NULL;
-                printf("%s%s%s", is_selected ? "> " : "", name != NULL ? name : "?", is_selected ? " <" : "");
-                if (has_unsaved_changes)
-                    printf("%s *", RRC_CON_ANSI_FG_WHITE);
-                printf(RRC_CON_ANSI_CLR);
+                printf("%s%s%s%s", is_selected ? "< " : "", name != NULL ? name : "?", is_selected ? " >" : "", has_unsaved_changes ? " *" : "");
+                printf("%s", colours_plain);
 
                 // where that is: Riivolution's list only has the choices' names
                 char folder[128];
@@ -139,10 +137,14 @@ enum rrc_settings_result rrc_settings_display(void *xfb, struct rrc_settingsfile
             }
             else if (i == ENTRY_SAVE_CHANGES)
             {
-                printf(RRC_CON_ANSI_CLR "%s", status_message);
+                // what came of it, in the row below: in the bar it would cut a hole
+                printf("%s", colours_plain);
+                rrc_con_clear_line(row + 1);
+                rrc_con_cursor_seek_to(row + 1, strlen(cursor_icon) + 2);
+                printf("%s", status_message);
             }
 
-            printf(RRC_CON_ANSI_CLR);
+            printf("%s", colours_plain);
         }
 
         rrc_con_cursor_seek_to(rrc_con_get_rows() - 2, strlen(cursor_icon));
@@ -192,13 +194,13 @@ enum rrc_settings_result rrc_settings_display(void *xfb, struct rrc_settingsfile
                     struct rrc_result res = rrc_settingsfile_store(stored_settings);
                     if (rrc_result_is_error(res))
                     {
-                        status_message = RRC_CON_ANSI_BG_BRIGHT_RED "Error saving changes." RRC_CON_ANSI_CLR;
+                        status_message = "\x1b[0m\x1b[41m\x1b[37;1mError saving changes.\x1b[0m";
                         rrc_result_error_check_error_normal(res, xfb);
                     }
                     else
                     {
                         saved_choice = stored_settings->save_choice;
-                        status_message = RRC_CON_ANSI_FG_GREEN "Changes saved." RRC_CON_ANSI_CLR;
+                        status_message = "\x1b[0m\x1b[32;1mChanges saved.\x1b[0m";
                     }
                     break;
                 }

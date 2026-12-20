@@ -219,6 +219,100 @@ void rrc_gui_draw_bar(int row, int percent)
     }
 }
 
+#ifdef RRC_PACK_PULSAR
+/*
+    Pack mode: the banner is decoded once and kept as the screen has it, so that a prompt's screen needs no second decoding, and
+    so that it can be drawn around the console without wiping the console's text. Which one: for a console set to 16:9 a
+    picture that was drawn wider and squeezed (the TV stretches it back), if the pack's build has one (RRC_PACK_BANNER_WIDE);
+    and from the SD card rather than the built-in one, if the pack brings its own (RRC_PACK_LOOK_DIR): a pack's look can
+    then change with the pack.
+*/
+#define _RRC_GUI_BANNER_WIDTH 640
+#define _RRC_GUI_BANNER_MAX_HEIGHT 576
+static u8 *banner_pixels = NULL;
+static int banner_height = 0;
+
+#if defined(RRC_PACK_BANNER_WIDE) || defined(RRC_PACK_LOOK_DIR)
+static bool is_wide_screen(void)
+{
+    return CONF_GetAspectRatio() == CONF_ASPECT_16_9;
+}
+#endif
+
+/* Takes the picture of `ctx' (which it releases) as the banner, if it is one this screen can show */
+static bool take_banner(IMGCTX ctx)
+{
+    PNGUPROP prop;
+    bool taken = false;
+    if (ctx != NULL && PNGU_GetImageProperties(ctx, &prop) == PNGU_OK && prop.imgWidth == _RRC_GUI_BANNER_WIDTH && prop.imgHeight >= 2 &&
+        prop.imgHeight <= _RRC_GUI_BANNER_MAX_HEIGHT)
+    {
+        u8 *pixels = malloc(prop.imgWidth * prop.imgHeight * VI_DISPLAY_PIX_SZ);
+        if (pixels != NULL && PNGU_DecodeToYCbYCr(ctx, prop.imgWidth, prop.imgHeight, pixels, 0) == PNGU_OK)
+        {
+            free(banner_pixels);
+            banner_pixels = pixels;
+            banner_height = prop.imgHeight;
+            taken = true;
+        }
+        else
+            free(pixels);
+    }
+    if (ctx != NULL)
+        PNGU_ReleaseImageContext(ctx);
+    return taken;
+}
+
+/* The kept banner onto a screen; `around_console': everything but the console's own rectangle, whose text stays */
+static void draw_banner(void *xfb, bool around_console)
+{
+    GXRModeObj *rmode = rrc_gui_get_video_mode();
+    if (banner_pixels == NULL || rmode->fbWidth < _RRC_GUI_BANNER_WIDTH)
+        return;
+    int rows = banner_height < rmode->xfbHeight ? banner_height : rmode->xfbHeight;
+    int row_bytes = _RRC_GUI_BANNER_WIDTH * VI_DISPLAY_PIX_SZ;
+    int left_bytes = _RRC_GUI_CON_START_X_4_3 * VI_DISPLAY_PIX_SZ;
+    int right_start = (_RRC_GUI_CON_START_X_4_3 + 502) * VI_DISPLAY_PIX_SZ;
+    for (int y = 0; y < rows; y++)
+    {
+        u8 *to = (u8 *)xfb + y * rmode->fbWidth * VI_DISPLAY_PIX_SZ;
+        const u8 *from = banner_pixels + y * row_bytes;
+        if (around_console && y >= _RRC_GUI_CON_START_Y_4_3 && y < _RRC_GUI_CON_START_Y_4_3 + 300)
+        {
+            memcpy(to, from, left_bytes);
+            memcpy(to + right_start, from + right_start, row_bytes - right_start);
+        }
+        else
+            memcpy(to, from, row_bytes);
+    }
+}
+
+int rrc_gui_display_banner(void *xfb)
+{
+    if (banner_pixels == NULL)
+    {
+        extern char banner4_3[];
+#ifdef RRC_PACK_BANNER_WIDE
+        extern char banner16_9[];
+        if (!is_wide_screen() || !take_banner(PNGU_SelectImageFromBuffer(banner16_9)))
+#endif
+            take_banner(PNGU_SelectImageFromBuffer(banner4_3));
+    }
+    if (banner_pixels == NULL)
+        return -1;
+    draw_banner(xfb, false);
+    return 0;
+}
+
+void rrc_gui_load_pack_banner(void *xfb)
+{
+#ifdef RRC_PACK_LOOK_DIR
+    if (take_banner(PNGU_SelectImageFromDevice(is_wide_screen() ? RRC_PACK_LOOK_DIR "/banner16_9.png" : RRC_PACK_LOOK_DIR "/banner4_3.png")) ||
+        (is_wide_screen() && take_banner(PNGU_SelectImageFromDevice(RRC_PACK_LOOK_DIR "/banner4_3.png"))))
+        draw_banner(xfb, true);
+#endif
+}
+#else
 int _rrc_gui_draw_banner(void *xfb, char *banner, GXRModeObj *rmode)
 {
     IMGCTX ctx = NULL;
@@ -259,6 +353,7 @@ int rrc_gui_display_banner(void *xfb)
     extern char banner4_3[];
     return _rrc_gui_draw_banner(xfb, banner4_3, rmode);
 }
+#endif
 
 /* set video mode in appropriate memory map value */
 void _rrc_gui_set_mm_video_mode(int mode)
