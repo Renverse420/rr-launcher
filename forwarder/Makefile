@@ -17,8 +17,9 @@ CFLAGS := -include ../packs/$(PACK).h -O2 -Wall $(MACHDEP) -I$(LIBOGC_INC) -I../
 # memory. libogc 3's start code returns from SYS_Init to its own next instructions; linked at 0x81000000 those are at
 # 0x81000078, where memory still holds the sound processor's code: the program stops there, before main, on a black screen.
 # Dolphin shows exactly that with "AccurateCPUCache = True" (and not without: it then has no data cache at all), and it fits
-# what the first channel did on a console (2026-12-20): black from the moment it was started. An older libogc's start code
-# never came back from SYS_Init, so a program built with it can be there.
+# what the first channel did on a console (2026-12-20): black from the moment it was started. Linked as it is now, the
+# channel works on that console. An older libogc's start code never came back from SYS_Init, so a program built with it
+# can be there.
 LINK_ADDRESS := 0x81100000
 LDFLAGS := -g $(MACHDEP) -L$(LIBOGC_LIB) -Wl,-Map,$(BUILD)/forwarder.map,--section-start,.init=$(LINK_ADDRESS)
 LIBS := -lfat -logc -lm

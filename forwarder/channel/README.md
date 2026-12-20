@@ -27,7 +27,7 @@ was the address the forwarder was linked at: `0x81000000`, the usual one for suc
   before `main`, with nothing on the screen.
 - Dolphin has no data cache unless it is told to (`AccurateCPUCache = True` under `[Core]` in its `Dolphin.ini`). With it, this forwarder linked at
   `0x81000000` stays black and the same source linked at `0x81100000` runs, with the Wii's start and behind the Wii U's loader alike. That is how the
-  cause was found and how the fix was checked; that a console's cache does the same is what the black screen there says, and no more is proven.
+  cause was found and how the fix was checked. On the console, the channel with the forwarder at `0x81100000` then worked (below).
 
 So the forwarder is linked at `0x81100000` (`../Makefile`), and `pack_channel.ps1` refuses a program that lies on `0x81000000..0x8100007F`.
 Retro Rewind's own forwarder is linked at `0x81000000` and may be: its start code is the older kind (it ends in a jump into `SYS_Init`).
@@ -90,7 +90,7 @@ With Dolphin's data cache on (`AccurateCPUCache = True`), started the Wii's way 
 screen come up with the forwarder linked at `0x81100000`, and nothing does with it linked at `0x81000000`. (In that mode the launcher stops at its
 controller set-up, also when it is started without any channel, so those runs end at the launcher's screen.)
 
-**On a console: the first Wii U WAD (the loader, and a forwarder linked at `0x81000000`) installed on a Wii U, showed its banner, and stayed black from
-the moment Start was pressed (2026-12-20). The launcher itself starts on that console from the Homebrew Channel. The WADs as they are now have not run
-on a console yet.** Before installing a channel WAD on a console, have a way back in case its Wii Menu doesn't like it (Priiloader or BootMii): a
-channel can't be removed from a Wii Menu that doesn't come up.
+**On a console (2026-12-20, one Wii U):** the first Wii U WAD (the loader, and a forwarder linked at `0x81000000`) installed, showed its banner, and
+stayed black from the moment Start was pressed. **The Wii U WAD as it is now works there**: the same loader, the forwarder linked at `0x81100000`. The
+launcher also starts on that console from the Homebrew Channel. **The Wii WAD has not run on a Wii yet.** Before installing a channel WAD on a console,
+have a way back in case its Wii Menu doesn't like it (Priiloader or BootMii): a channel can't be removed from a Wii Menu that doesn't come up.
