@@ -18,11 +18,13 @@
 */
 
 /*
-    The launcher's program goes where this one is: both are linked to the same addresses. So what copies it runs from a
-    copy of itself far above both (main.c), uses no stack and no other code, and never returns.
+    What copies the launcher's program to its place runs from a copy of itself above that place (main.c), uses no stack and
+    no other code, and never returns.
 
     r3: the program's file in memory (a DOL: 18 file offsets, 18 addresses, 18 sizes, bss address and size, entry)
     r4: its command line, kept above everything too, or 0 for none      r5: the command line's length
+    r6: where on the screen a small white mark goes right before the jump (0: none), r7: the screen's bytes a line.
+        (Somebody who sees the mark and then nothing knows that the launcher was put in place and didn't come up.)
 
     The command line is handed over as the Homebrew Channel does it: libogc's start code has the word "_arg" behind its
     first instruction, then a struct whose first three words are that word again, the line and its length.
@@ -32,6 +34,8 @@
     .globl forwarder_stub_end
     .balign 4
 forwarder_stub:
+    mr      28, 6
+    mr      29, 7
     li      6, 0
 next_section:
     cmplwi  6, 72
@@ -63,6 +67,23 @@ flush:
 start:
     sync
     isync
+    cmplwi  28, 0
+    beq     no_mark
+    lis     0, 0xFF80           /* white, as the screen has it: two pixels a word */
+    ori     0, 0, 0xFF80
+    li      9, 6
+mark_line:
+    li      10, 12
+    mtctr   10
+    mr      11, 28
+mark_word:
+    stw     0, 0(11)
+    addi    11, 11, 4
+    bdnz    mark_word
+    add     28, 28, 29
+    addic.  9, 9, -1
+    bne     mark_line
+no_mark:
     lwz     12, 0xE0(3)
     cmplwi  4, 0
     beq     go

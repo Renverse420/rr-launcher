@@ -9,6 +9,9 @@
 #   -Art <folder>        bg.png, logo.png, conl.png, conr.png, icon1.png, icon2.png and sound.wav (make_art.py; luminous/ has the pictures)
 #   -Title, -Id          the channel's name and its four letters (Luminous Launcher, ULUM)
 #   -HardwareAccess      the title may use the hardware's registers (TMD access rights 1): the forwarder needs it on a Wii U to turn the wide picture on
+#   -Direct              no loader: the forwarder itself is the content the channel starts with (content 1; dolboot.py gives it the start a console
+#                        expects there), and content 2 is a few unused bytes. For a Wii: the template's loader for it hands over without closing
+#                        what it had opened in the system software, and a program built with libogc 3 then stayed black on a console (2026-12-20)
 #   -Sharpii <folder>    Sharpii 1.7.3 (https://github.com/mogzol/sharpii): it unpacks and packs the WAD itself, which needs what a WAD's encryption needs.
 #                        It is built for .NET 2.0; where only .NET 4 is there, a Sharpii.exe.config next to it makes it run (written here if missing)
 #   -KeepBanner <file>   a copy of the banner file that went in, to compare with the one a console or an emulator has after installing the WAD
@@ -17,7 +20,7 @@
 # Sharpii's WAD packing leaves a banner file it is given as it is. Its -f makes a signature no console looks at: truchasign.py does that part.
 param([Parameter(Mandatory = $true)][string]$Template, [Parameter(Mandatory = $true)][string]$Art, [Parameter(Mandatory = $true)][string]$Dol,
     [Parameter(Mandatory = $true)][string]$Out, [Parameter(Mandatory = $true)][string]$Sharpii, [string]$Title = 'Luminous Launcher', [string]$Id = 'ULUM',
-    [switch]$HardwareAccess, [string]$KeepBanner = '', [string]$Python = 'python', [string]$Work = '')
+    [switch]$HardwareAccess, [switch]$Direct, [string]$KeepBanner = '', [string]$Python = 'python', [string]$Work = '')
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
 if ($Id -notmatch '^[A-Z0-9]{4}$') { throw 'the id has to be 4 capital letters or digits' }
@@ -52,7 +55,12 @@ try {
     $more = @(); foreach ($k in $pictures.Keys) { $more += @('--picture', "$k=$Art\$($pictures[$k]).png") }
     "   banner: $(Invoke-Python (@("$here\bnrpack.py", "$Work\wad\00000000.app", "$Work\00000000.app", '--title', $Title, '--sound', "$Art\sound.wav") + $more))"
     Copy-Item -LiteralPath "$Work\00000000.app" "$Work\wad\00000000.app" -Force
-    Copy-Item -LiteralPath $Dol "$Work\wad\00000002.app" -Force
+    if ($Direct) {
+        "   $(Invoke-Python @("$here\dolboot.py", $Dol, "$Work\boot.dol"))"
+        Copy-Item -LiteralPath "$Work\boot.dol" "$Work\wad\00000001.app" -Force
+        [IO.File]::WriteAllBytes("$Work\wad\00000002.app", [Text.Encoding]::ASCII.GetBytes('Not used: this channel starts with its own program (content 1).'.PadRight(64)))
+    }
+    else { Copy-Item -LiteralPath $Dol "$Work\wad\00000002.app" -Force }
     $tmd = @(Get-ChildItem "$Work\wad" -Filter *.tmd)[0].FullName
     if ($HardwareAccess) { $b = [IO.File]::ReadAllBytes($tmd); $b[0x1D8] = 0; $b[0x1D9] = 0; $b[0x1DA] = 0; $b[0x1DB] = ($b[0x1DB] -bor 1); [IO.File]::WriteAllBytes($tmd, $b) }
     $loader = Get-Sha "$Work\wad\00000001.app"
@@ -60,17 +68,17 @@ try {
     # packed with the new id (no -title: the names are in the banner file, and Sharpii would write that file anew to change them), then signed
     if (Test-Path -LiteralPath $Out) { Remove-Item -LiteralPath $Out -Confirm:$false }
     Invoke-Sharpii 'WAD', '-p', "$Work\wad", $Out, '-id', $Id, '-f'
-    "$(Split-Path $Out -Leaf): $((Get-Item -LiteralPath $Out).Length) bytes, loader $((Get-Item "$Work\wad\00000001.app").Length) bytes$(if ($HardwareAccess) { ', hardware access' })"
+    "$(Split-Path $Out -Leaf): $((Get-Item -LiteralPath $Out).Length) bytes, $(if ($Direct) { 'no loader, the program' } else { 'loader' }) $((Get-Item "$Work\wad\00000001.app").Length) bytes$(if ($HardwareAccess) { ', hardware access' })"
     Invoke-Python @("$here\truchasign.py", $Out)
 
     # taken apart again: the loader and the forwarder have to be what went in. (The banner file can't be judged this way: Sharpii writes it out with
     # one field emptied. Compare -KeepBanner's copy with the installed title's content 0 instead.)
     Invoke-Sharpii 'WAD', '-u', $Out, "$Work\again"
     $bad = @()
-    if ((Get-Sha "$Work\again\00000001.app") -ne $loader) { $bad += 'the loader' }
-    if ((Get-Sha "$Work\again\00000002.app") -ne (Get-Sha $Dol)) { $bad += 'the forwarder' }
+    if ((Get-Sha "$Work\again\00000001.app") -ne $loader) { $bad += 'content 1' }
+    if (-not $Direct -and (Get-Sha "$Work\again\00000002.app") -ne (Get-Sha $Dol)) { $bad += 'the forwarder' }
     if ($bad.Count) { throw "taken apart again, these are not what went in: $($bad -join ', ')" }
     if ($KeepBanner) { Copy-Item -LiteralPath "$Work\00000000.app" $KeepBanner -Force }
-    '   taken apart again: the loader and the forwarder are as they went in'
+    "   taken apart again: $(if ($Direct) { 'the program is' } else { 'the loader and the forwarder are' }) as it went in"
 }
 finally { if (Test-Path -LiteralPath $Work) { [IO.Directory]::Delete($Work, $true) } }

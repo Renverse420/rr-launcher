@@ -23,6 +23,10 @@
     path as its first argument, as the Homebrew Channel does. The launcher on the card can then be replaced, by hand or by
     itself, without the channel ever changing.
 
+    It says on the screen what it is doing, from its first moment on: a channel that stops somewhere on a console then shows
+    where. Two small marks at the lower left tell the last two steps apart, which can't write any more: the first one is drawn
+    when everything is shut down, the second one by the code that has put the launcher in place, right before it jumps to it.
+
     On a Wii U the Wii's picture is 4:3 unless somebody asks for more: with the console set to 16:9, this does (it can only
     if the channel was given access to the hardware's registers; without that the two writes do nothing).
 */
@@ -36,7 +40,7 @@
 #include <sdcard/wiisd_io.h>
 #include <ogc/machine/processor.h>
 
-#define PROGRAM_ADDRESS 0x80A00000 /* the file is read to here: below this program (linked at 0x81000000), above the one it becomes */
+#define PROGRAM_ADDRESS 0x80A00000 /* the file is read to here: below this program (linked at 0x81000000), above the one it starts */
 #define PROGRAM_MAX 0x200000
 #define PROGRAM_LOWEST 0x80003400 /* where homebrew programs begin */
 #define PROGRAM_HIGHEST 0x808F0000
@@ -54,20 +58,58 @@ struct dol
 
 extern const u8 forwarder_stub[];
 extern const u8 forwarder_stub_end[];
-typedef void (*stub_function)(void *program, char *line, u32 line_length);
+typedef void (*stub_function)(void *program, char *line, u32 line_length, u32 *mark, u32 mark_stride);
+
+static GXRModeObj *mode;
+static u32 *screen;
 
 static bool is_wii_u(void)
 {
     return *(vu16 *)0xCD8005A0 == 0xCAFE;
 }
 
+static void show_screen(void)
+{
+    VIDEO_Init();
+    mode = VIDEO_GetPreferredMode(NULL);
+    screen = MEM_K0_TO_K1(SYS_AllocateFramebuffer(mode));
+    VIDEO_ClearFrameBuffer(mode, screen, COLOR_BLACK);
+    CON_Init(screen, 40, 60, mode->fbWidth - 40, mode->xfbHeight - 60, mode->fbWidth * VI_DISPLAY_PIX_SZ);
+    VIDEO_Configure(mode);
+    VIDEO_SetNextFramebuffer(screen);
+    VIDEO_SetBlack(false);
+    VIDEO_Flush();
+    VIDEO_WaitVSync();
+    if (mode->viTVMode & VI_NON_INTERLACE)
+        VIDEO_WaitVSync();
+}
+
+/* Where the n-th mark is on the screen (24 pixels wide, 6 lines high, under the text) */
+static u32 *mark_place(int n)
+{
+    return screen + (mode->xfbHeight - 44) * (mode->fbWidth / 2) + 24 + n * 20;
+}
+
+static void draw_mark(int n)
+{
+    u32 *at = mark_place(n);
+    for (int row = 0; row < 6; row++)
+    {
+        for (int i = 0; i < 12; i++)
+            at[row * (mode->fbWidth / 2) + i] = COLOR_WHITE;
+    }
+}
+
 /* 0: the card can't be used; 1: the launcher's program isn't on it; 2: it is no program. Otherwise it doesn't return. */
 static int start_launcher(void)
 {
+    printf("  SD card ...");
     if (!__io_wiisd.startup() || !__io_wiisd.isInserted() || !fatMountSimple("sd", &__io_wiisd))
         return 0;
+    printf(" ok\n");
 
     struct dol *program = (struct dol *)PROGRAM_ADDRESS;
+    printf("  sd:" RRC_PACK_APP_DOL " ...");
     FILE *file = fopen("sd:" RRC_PACK_APP_DOL, "rb");
     if (file == NULL)
         return 1;
@@ -92,6 +134,7 @@ static int start_launcher(void)
     }
     if (!has_entry)
         return 2;
+    printf(" %u bytes\n", (unsigned int)size);
 
     static const char path[] = "sd:" RRC_PACK_APP_DOL;
     char *line = (char *)program + ((size + 31) & ~31);
@@ -104,12 +147,23 @@ static int start_launcher(void)
     ICInvalidateRange(stub, (stub_size + 31) & ~31);
     DCFlushRange(program, ((size + 31) & ~31) + 64);
 
+    /* A program that ends itself goes back to whoever left a way back at this place (the Homebrew Channel does). From a channel
+       that is the Wii Menu, which is where such a program goes when nothing is here: so nothing of an earlier program may be. */
+    memset((void *)0x80001800, 0, 16);
+    DCFlushRange((void *)0x80001800, 32);
+
+    printf("  Starting the launcher ...\n");
+    VIDEO_WaitVSync();
+    VIDEO_WaitVSync();
+
+    /* (the same steps, in the same order, as the launcher takes before it starts the game: source/loader/loader.c) */
     __IOS_ShutdownSubsystems();
     for (u32 i = 0; i < 32; i++)
         IOS_Close(i);
     IRQ_Disable();
     SYS_ResetSystem(SYS_SHUTDOWN, 0, 0);
-    stub(program, line, sizeof(path));
+    draw_mark(0);
+    stub(program, line, sizeof(path), mark_place(1), mode->fbWidth * VI_DISPLAY_PIX_SZ);
     return 2;
 }
 
@@ -121,29 +175,19 @@ int main(void)
         mask32(0x0D8006A8, 0, 2);
     }
 
+    show_screen();
+    printf("\n\n  " RRC_PACK_LAUNCHER_NAME " channel\n\n");
+
     int reached = start_launcher();
 
     // It didn't start: say why, and back to the Wii Menu
-    VIDEO_Init();
-    GXRModeObj *mode = VIDEO_GetPreferredMode(NULL);
-    void *screen = MEM_K0_TO_K1(SYS_AllocateFramebuffer(mode));
-    VIDEO_ClearFrameBuffer(mode, screen, COLOR_BLACK);
-    CON_Init(screen, 40, 60, mode->fbWidth - 40, mode->xfbHeight - 60, mode->fbWidth * VI_DISPLAY_PIX_SZ);
-    VIDEO_Configure(mode);
-    VIDEO_SetNextFramebuffer(screen);
-    VIDEO_SetBlack(false);
-    VIDEO_Flush();
-    VIDEO_WaitVSync();
-    if (mode->viTVMode & VI_NON_INTERLACE)
-        VIDEO_WaitVSync();
-
-    printf("\n\n  " RRC_PACK_LAUNCHER_NAME "\n\n");
+    printf("\n\n");
     if (reached == 0)
         printf("  No SD card that can be read is in the console.\n");
     else if (reached == 1)
-        printf("  The launcher is not on the SD card:\n  sd:" RRC_PACK_APP_DOL "\n\n  Put the pack's zip on the card: it has the launcher in it.\n");
+        printf("  The launcher is not on the SD card.\n\n  Put the pack's zip on the card: it has the launcher in it.\n");
     else
-        printf("  The launcher's file on the SD card is damaged:\n  sd:" RRC_PACK_APP_DOL "\n\n  Put the pack's zip on the card again.\n");
+        printf("  The launcher's file on the SD card is damaged.\n\n  Put the pack's zip on the card again.\n");
     printf("\n  Back to the Wii Menu in a moment...\n");
     for (int i = 0; i < 480; i++)
         VIDEO_WaitVSync();
