@@ -99,6 +99,10 @@ export VPATH	:=	$(foreach dir,$(SOURCES),$(CURDIR)/$(dir)) \
 
 export DEPSDIR	:=	$(CURDIR)/$(BUILD)
 
+# what incbin.S puts into the program: the pack's pictures and the drawn screen's font (the compiler knows nothing of them,
+# so without this a changed picture would stay out of the next build)
+export EMBEDDED	:=	$(wildcard $(CURDIR)/packs/$(PACK)/*.png) $(wildcard $(CURDIR)/data/banner*) $(wildcard $(CURDIR)/assets/ui_font/*.bin)
+
 #---------------------------------------------------------------------------------
 # automatically build a list of object files for our project
 #---------------------------------------------------------------------------------
@@ -212,6 +216,8 @@ else
 #---------------------------------------------------------------------------------
 $(OUTPUT).dol: $(OUTPUT).elf
 $(OUTPUT).elf: $(GAME_DOL_LOADER).o $(OFILES)
+
+incbin.o: $(EMBEDDED)
 
 $(GAME_DOL_LOADER).o: $(GAME_DOL_LOADER).c
 	$(CC) $(GAME_DOL_LOADER_CFLAGS) -c $< -o $@
