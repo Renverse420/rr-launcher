@@ -49,11 +49,32 @@ struct rrc_result rrc_binary_load_pulsar_loader(struct rrc_dol *dol, void *real_
 
     void *original_addr = virt_loader_addr;
 
-    FILE *loader_pul_file = fopen(RRC_LOADER_PUL_PATH, "r");
+    FILE *loader_pul_file = NULL;
+#ifdef RRC_PACK_PULSAR
+    // The launcher's own loader, if it brings one: the pack's only finds the updates its game downloaded with Riivolution's
+    // file device, this one reads them from the SD card through runtime-ext.
+    loader_pul_file = fopen("/" RRC_RETRO_REWIND_CHANNEL_DIR "/Loader.pul", "r");
+#endif
+    if (!loader_pul_file)
+    {
+        loader_pul_file = fopen(RRC_LOADER_PUL_PATH, "r");
+    }
     if (!loader_pul_file)
     {
         return rrc_result_create_error_errno(errno, "Failed to open " RRC_LOADER_PUL_PATH);
     }
+
+#ifdef RRC_PACK_LOADER_MAX
+    // The loader is written over the start of the game's first section: past this size it would reach code the game needs.
+    fseek(loader_pul_file, 0, SEEK_END);
+    long loader_size = ftell(loader_pul_file);
+    fseek(loader_pul_file, 0, SEEK_SET);
+    if (loader_size <= 0 || loader_size > RRC_PACK_LOADER_MAX)
+    {
+        fclose(loader_pul_file);
+        return rrc_result_create_error_errno(EFBIG, "Loader.pul is empty or too big for its place in the game");
+    }
+#endif
 
     int read = 0;
     while ((read = fread(virt_loader_addr, 1, 4096, loader_pul_file)))

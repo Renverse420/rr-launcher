@@ -22,7 +22,12 @@
 
 #include "sd.h"
 #include <sys/dirent.h>
-#include "update/update.h"
+#include <string.h>
+#include <errno.h>
+#include <stdio.h>
+#include <sys/stat.h>
+#include <sys/statvfs.h>
+#include "versionutils.h"
 #include <sdcard/wiisd_io.h>
 
 struct rrc_result rrc_sd_init()

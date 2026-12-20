@@ -25,7 +25,9 @@
 #include <ogc/wiilaunch.h>
 #include <string.h>
 #include <fat.h>
+#ifndef RRC_PACK_PULSAR
 #include <curl/curl.h>
+#endif
 #include <mxml.h>
 #include <sys/statvfs.h>
 #include <errno.h>
@@ -42,8 +44,12 @@
 #include <riivo.h>
 #include "console.h"
 #include "settings.h"
+#ifdef RRC_PACK_PULSAR
+#include "pack.h"
+#else
 #include "update/versionsfile.h"
 #include "update/update.h"
+#endif
 #include "prompt.h"
 #include "gui.h"
 #include "res.h"
@@ -67,7 +73,15 @@ int main(int argc, char **argv)
     // There are bugs in pulsar with USB/HIDv5 if the IOS version is 59, which HBC commonly boots programs with.
     // Use a version used by the game that is known to work with pulsar.
     // FIXME: try to use the disk's IOS version?
+#ifdef RRC_PACK_PULSAR
+    // Without that one (an emulator's empty system memory): the game's own, and failing that too, the one the launcher was started with.
+    if (IOS_ReloadIOS(37) != 0 && IOS_ReloadIOS(36) != 0)
+    {
+        __IOS_InitializeSubsystems();
+    }
+#else
     RRC_ASSERTEQ(IOS_ReloadIOS(37), 0, "Failed to reload IOS");
+#endif
 
     rrc_shutdown_register_callbacks();
 
@@ -82,7 +96,12 @@ int main(int argc, char **argv)
 
     void *xfb;
     // init video, setup console framebuffer
+#ifdef RRC_STDIO_REPORT
+    // A test build: what is printed goes to the debug log (Dolphin: OSREPORT) in place of the screen
+    rrc_gui_xfb_alloc(&xfb, true);
+#else
     rrc_gui_xfb_alloc(&xfb, false);
+#endif
     rrc_gui_display_con(xfb, true);
     rrc_gui_display_banner(xfb);
 
@@ -105,6 +124,20 @@ int main(int argc, char **argv)
     FILE *afd = fopen("sd:/" RRC_RETRO_REWIND_CHANNEL_DIR "/accept.txt", "r");
     if (afd == NULL)
     {
+#ifdef RRC_PACK_PULSAR
+        char *lines[] = {
+            "Welcome to " RRC_PACK_LAUNCHER_NAME "!",
+            "",
+            "It starts " RRC_PACK_NAME " from the SD card",
+            "without Riivolution. It is made from the Retro Rewind",
+            "Team's launcher (GPLv3) and is not their product.",
+            "",
+            "",
+            "By continuing, you acknowledge that:",
+            "1. The launcher is new and may have faults,",
+            "2. It comes with NO WARRANTY, express or implied,",
+            "3. Taking a backup of your SD card is recommended."};
+#else
         char *lines[] = {
             "Welcome to the new (beta) Retro Rewind Channel!",
             "",
@@ -117,6 +150,7 @@ int main(int argc, char **argv)
             "1. The channel is in a beta and therefore unfinished state,",
             "2. The channel comes with NO WARRANTY, express or implied,",
             "3. Taking a backup of your SD card is recommended."};
+#endif
 
         enum rrc_prompt_result result = rrc_prompt_2_options(xfb, lines, 11, "I Accept", "Close Launcher", RRC_PROMPT_RESULT_OK, RRC_PROMPT_RESULT_CANCEL);
         if (result == RRC_PROMPT_RESULT_CANCEL)
@@ -184,11 +218,13 @@ int main(int argc, char **argv)
     }
 
     bool crashed = false;
+#ifndef RRC_PACK_PULSAR // (a pack's game has its own crash screen and leaves no note for the launcher)
     if (rrc_launched_after_crash())
     {
         crashed = true;
         rrc_crash_handle(xfb, &stored_settings);
     }
+#endif
 
     rrc_con_update("Initialise DVD", 10);
     int fd = rrc_di_init();
@@ -234,6 +270,36 @@ int main(int argc, char **argv)
     rrc_dbg_printf("FST offset: %d\n", data_header->fst_offset << 2);
     rrc_dbg_printf("FST size: %d\n", data_header->fst_size << 2);
 
+#ifdef RRC_PACK_PULSAR
+    bool loaded_from_rr = false;
+
+    // The pack's game downloads its updates itself. What the launcher checks: that the pack's code knows the launcher at all.
+    char pack_name[24];
+    int pack_version = rrc_pack_read_version(pack_name, sizeof(pack_name));
+    if (pack_version < RRC_PACK_MIN_VERSION)
+    {
+        char needs_line[64];
+        char found_line[64];
+        snprintf(needs_line, sizeof(needs_line), "This launcher needs " RRC_PACK_NAME " Beta %d or newer.", RRC_PACK_MIN_VERSION);
+        if (pack_version > 0)
+            snprintf(found_line, sizeof(found_line), "The pack on this SD card is %s.", pack_name);
+        else
+            snprintf(found_line, sizeof(found_line), "No pack was found in sd:/" RRC_RETRO_REWIND_BASE_DIR ".");
+        char *lines[] = {
+            needs_line,
+            found_line,
+            "",
+            "An older beta's game crashes when it is started from here.",
+            "If the game has already downloaded a newer beta itself,",
+            "it will start fine: choose Launch anyway."};
+
+        enum rrc_prompt_result result = rrc_prompt_2_options(xfb, lines, 6, "Exit", "Launch anyway", RRC_PROMPT_RESULT_CANCEL, RRC_PROMPT_RESULT_OK);
+        if (result != RRC_PROMPT_RESULT_OK)
+        {
+            exit(0);
+        }
+    }
+#else
     bool loaded_from_rr = rrc_launched_from_rr();
     // Check for updates if the user enabled that setting. Skip if we loaded from the game since this will have already ran.
     if (stored_settings.auto_update && !loaded_from_rr && !crashed)
@@ -255,6 +321,7 @@ int main(int argc, char **argv)
             exit(0);
         }
     }
+#endif
 
 #define INTERRUPT_TIME 5000000 /* 5 seconds */
     rrc_con_clear(true);
@@ -280,7 +347,12 @@ int main(int argc, char **argv)
             break;
         }
         // Only allow auto launch if this is a successful first boot
+#ifdef RRC_TEST_MENU
+        // A test build: straight into the settings, for a picture of them
+        else if (true)
+#else
         else if (rrc_pad_b_pressed(pad) || first_open || loaded_from_rr || crashed)
+#endif
         {
             struct rrc_result r;
             int out = rrc_settings_display(xfb, &stored_settings, &r);

@@ -22,7 +22,12 @@
 #include <gctypes.h>
 #include <gccore.h>
 
+#ifdef RRC_PACK_PULSAR
+#include "pack.h"
+#include "result.h"
+#else
 #include "update/update.h"
+#endif
 #include "console.h"
 #include "util.h"
 #include "version.h"
@@ -87,6 +92,32 @@ int rrc_con_centered_text_start_column(char *text)
     return (rrc_con_get_cols() / 2) - (strlen(text) / 2);
 }
 
+#ifdef RRC_PACK_PULSAR
+// The pack's beta (its Binaries/Version.txt) and the launcher's own version, bottom right
+void rrc_con_display_version()
+{
+    static char vertext[32] = "";
+    static bool is_read = false;
+    if (!is_read)
+    {
+        is_read = true;
+        char name[24];
+        if (rrc_pack_read_version(name, sizeof(name)) > 0)
+            snprintf(vertext, sizeof(vertext), "%s", name);
+        else
+            snprintf(vertext, sizeof(vertext), "pack not found");
+    }
+
+    char internal_vertext[32];
+    struct rrc_version internal_version = RRC_INTERNAL_VERSION;
+    snprintf(internal_vertext, sizeof(internal_vertext), "Launcher: %i.%i.%i", internal_version.major, internal_version.minor, internal_version.patch);
+
+    rrc_con_cursor_seek_to(rrc_con_get_rows() - 2, rrc_con_get_cols() - strlen(vertext));
+    printf("%s", vertext);
+    rrc_con_cursor_seek_to(rrc_con_get_rows() - 1, rrc_con_get_cols() - strlen(internal_vertext));
+    printf("%s", internal_vertext);
+}
+#else
 void rrc_con_display_version()
 {
     if (cached_version.major == -1)
@@ -112,6 +143,7 @@ void rrc_con_display_version()
     rrc_con_cursor_seek_to(rrc_con_get_rows() - 1, rrc_con_get_cols() - strlen(internal_vertext));
     printf("%s", internal_vertext);
 }
+#endif
 
 void rrc_con_display_progress_bar()
 {

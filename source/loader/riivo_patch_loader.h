@@ -49,6 +49,8 @@ struct parse_riivo_output
     struct rrc_riivo_memory_patch *mem_patches;
     int mem_patches_count;
     void *loader_pul_dest;
+    /* Pack mode: the save folder of the chosen choice (in MEM1, for the game), NULL if it has none */
+    const char *save_folder;
 };
 
 /**

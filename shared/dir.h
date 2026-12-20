@@ -20,7 +20,9 @@
 #ifndef RRC_DIR_H
 #define RRC_DIR_H
 
-#if defined(RRC_BETA) && RRC_BETA >= 1
+#if defined(RRC_RETRO_REWIND_BASE_DIR)
+// a pack of its own (packs/*.h) has set both
+#elif defined(RRC_BETA) && RRC_BETA >= 1
 #   define RRC_RETRO_REWIND_BASE_DIR "RRBeta"
 #   define RRC_RETRO_REWIND_CHANNEL_DIR "RetroRewindChannelBeta"
 #else

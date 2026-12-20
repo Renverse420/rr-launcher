@@ -47,8 +47,16 @@
 
 #define _RRC_GUI_CON_START_X_4_3 70
 #define _RRC_GUI_CON_START_Y_4_3 114
+#include <ogc/libversion.h>
+// The console is 502 x 300 pixels. libogc 2's CON_Init takes that size; libogc 3's takes the window's right and bottom edge instead
+// (seen with 3.2.1: given the size, the console had 54 x 11 characters in place of 62 x 18, and long prompts ran out of it).
+#if defined(_V_MAJOR_) && _V_MAJOR_ >= 3
+#define _RRC_GUI_CON_WIDTH_4_3 (_RRC_GUI_CON_START_X_4_3 + 502)
+#define _RRC_GUI_CON_HEIGHT_4_3 (_RRC_GUI_CON_START_Y_4_3 + 300)
+#else
 #define _RRC_GUI_CON_WIDTH_4_3 502
 #define _RRC_GUI_CON_HEIGHT_4_3 300
+#endif
 
 void rrc_gui_xfb_alloc(void **xfb, bool sys_stdio_report)
 {
@@ -218,6 +226,7 @@ void rrc_gui_video_fix(char region)
         break;
     case 'E':
     case 'J':
+    case 'K':
         r_rmode_reg = VI_NTSC;
         r_rmode = progressive ? &TVNtsc480Prog : &TVNtsc480IntDf;
     }

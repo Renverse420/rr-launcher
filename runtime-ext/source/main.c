@@ -60,6 +60,8 @@ struct sd_vtable
     void *dirclose;
     void *seek;
     void *errno_;
+    // Not in Retro Rewind's table of twelve: for the pack mode (packs/), whose game deletes files of its own (shared/packblock.h)
+    void *unlink;
 };
 
 int SD_errno()
@@ -80,6 +82,7 @@ __attribute__((section(".sd_vtable"), used)) static struct sd_vtable __sd_vtable
     .dirclose = SD_dirclose,
     .seek = SD_seek,
     .errno_ = SD_errno,
+    .unlink = SD_unlink,
 };
 
 int _start()

@@ -54,7 +54,9 @@ void rrc_shutdown_check()
 
     if (_shutdown_state != -1 && time_since_trigger < RRC_SHUTDOWN_CHECK_TIME_MS)
     {
+#ifndef RRC_TEST_MENU // (a test build for a picture of the menu: an emulator takes it at the very end)
         rrc_con_update("Shutting Down", 100);
+#endif
         SYS_ResetSystem(_shutdown_state, 0, 0);
     }
     /* set state back to off if not triggered in time */

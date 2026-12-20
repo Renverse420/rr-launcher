@@ -21,19 +21,10 @@
 #define RRC_TIME_H
 
 #include <gctypes.h>
+// gettime() (the time in ticks) and diff_msec(start, end): functions of the library in libogc 2, inline ones of this header in libogc 3
+#include <ogc/lwp_watchdog.h>
 
 typedef s64 rrc_time_tick;
-
-/**
- * Returns the difference of two ticks in milliseconds.
- */
-u32 diff_msec(rrc_time_tick start, rrc_time_tick end);
-
-/**
- * Gets the time in ticks.
- * The return value is usually only meaningful when comparing it to another tick, e.g. using one of the `diff_*` functions.
- */
-rrc_time_tick gettime();
 
 /**
  * Sleeps for a given amount of microseconds.

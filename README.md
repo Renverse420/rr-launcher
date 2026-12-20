@@ -13,6 +13,39 @@ The channel makes use of a simple text-based interface enclosed in a decorative 
 This is a stylistic choice intended to keep the dependency stack lightweight and the launcher itself performant.
 This style is heavily influenced by existing similar designs such as [YAWM ModWii Edition](https://github.com/modmii/YAWM-ModMii-Edition).
 
+
+## Other Pulsar packs (this fork)
+
+This fork can also be built for a Pulsar pack other than Retro Rewind, chosen at build time: `make PACK=luminous` (Luminous Redux). Without `PACK` it builds the Retro Rewind launcher as upstream has it. It is not a product of the Retro Rewind Team; please don't bring problems with it to them.
+
+Changes to the original (2026-12-20), all behind `RRC_PACK_PULSAR` or a pack's own files unless noted:
+
+- `packs/<pack>.h` is included in front of every source file and names the pack's folder, its Riivolution XML, the XML option that starts it, the launcher's own folder and its texts. `packs/<pack>.mk` and `packs/<pack>/` hold the release's folder names, the banner, and the Homebrew Channel's icon and `meta.xml`. A new pack needs those files and nothing else.
+- The pack's folder and XML are the ones Riivolution uses (`sd:/riivolution/<pack>.xml`), so one SD card works with both.
+- The XML has one option whose choices each start the pack with another save folder (`<savegame external="...">`). The settings menu offers them (`source/pack_settings.c`), and the launcher hands the chosen folder to the game in a small block at `0x817fffc0` (`shared/packblock.h`). The game reads and writes its save file there itself, as Retro Rewind's code does for its own folder.
+- No updater, no network: such a pack's game downloads its updates itself. `curl`, `mbedtls`, `libzip` and `libwiisocket` are not linked.
+- The launcher refuses a pack whose `Binaries/Version.txt` is older than the first one that knows the launcher (`RRC_PACK_MIN_VERSION`), with a way past it.
+- A `Loader.pul` in the launcher's own folder is used in place of the pack's (a pack can bring one that finds its downloaded updates on the SD card without Riivolution).
+- runtime-ext's table of SD card functions has a 13th entry, `unlink` (all builds; Retro Rewind's code uses the first twelve).
+- **NTSC-K** (all builds): `runtime-ext/linker-K.ld` and the Korean disc's addresses in `source/loader/loader_addrs.h`.
+- **Newer devkitPro** (all builds; found with devkitPPC r48 / libogc 3.2.1):
+  - `source/time.h` takes `gettime` and `diff_msec` from libogc's header: they are inline functions there since libogc 3.
+  - `source/loader/loader.c` has its own position-independent cache routines for the copied start code. libogc 3's `DCFlushRange` calls another function, so the copy of it crashed.
+  - `source/gui.c`: libogc 3's `CON_Init` takes the console's right and bottom edge where libogc 2 took its width and height.
+  - The Retro Rewind build itself does not link against libogc 3 yet (its network libraries were made for libogc 2).
+- Pack mode only: when `IOS_ReloadIOS(37)` fails (an emulator without system software installed), IOS 36 is tried and then the launcher goes on with the IOS it has.
+- `build.sh` builds on Windows from Git Bash with devkitPro's packages unpacked in `C:\devkitPro` (no installer, no msys2).
+
+### Building for a pack
+
+```
+make PACK=luminous pack-release
+```
+
+gives `build-luminous/release`: `apps/LuminousLauncher` (for the Homebrew Channel) and `LuminousLauncher` (the runtime-ext files), both for the SD card's root, next to the pack. Only `wii-dev` and `ppc-mxml` are needed.
+
+Test builds: `EXTRA_CFLAGS=-DRRC_STDIO_REPORT=1` sends what the launcher prints to the debug log (Dolphin shows it when the `.elf` is started with its debugger on); `EXTRA_CFLAGS=-DRRC_TEST_MENU=1` opens the settings at once.
+
 ### Motivation
 
 This channel is set to replace the existing Riivolution-based launcher. It solves a number of issues with that launcher:

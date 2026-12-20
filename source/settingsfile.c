@@ -45,7 +45,13 @@
 #include "settingsfile.h"
 #include "util.h"
 
+#ifdef RRC_PACK_PULSAR
+// In the launcher's own folder: the pack's stays as its zip has it
+#define RRC_SETTINGSFILE_PATH "/" RRC_RETRO_REWIND_CHANNEL_DIR "/.settings"
+#else
 #define RRC_SETTINGSFILE_PATH "/" RRC_RETRO_REWIND_BASE_DIR "/.settings"
+#endif
+#define RRC_SETTINGSFILE_SAVE_CHOICE_KEY "Save folder"
 #define RRC_SETTINGSFILE_MY_STUFF_KEY "My Stuff"
 #define RRC_SETTINGSFILE_SAVEGAME_KEY "Separate savegame"
 #define RRC_SETTINGSFILE_AUTOUPDATE_KEY "Auto update"
@@ -106,6 +112,7 @@ void rrc_settingsfile_init_defaults(struct rrc_settingsfile *settings)
     settings->my_stuff = RRC_SETTINGSFILE_MY_STUFF_DEFAULT;
     settings->separate_savegame = RRC_SETTINGSFILE_SEPARATE_SAVEGAME_DEFAULT;
     settings->auto_update = RRC_SETTINGSFILE_AUTOUPDATE_DEFAULT;
+    settings->save_choice = RRC_SETTINGSFILE_SAVE_CHOICE_DEFAULT;
 }
 
 struct rrc_result rrc_settingsfile_parse(struct rrc_settingsfile *settings)
@@ -190,6 +197,10 @@ struct rrc_result rrc_settingsfile_parse(struct rrc_settingsfile *settings)
         {
             settings->auto_update = value;
         }
+        else if (strcmp(key, RRC_SETTINGSFILE_SAVE_CHOICE_KEY) == 0)
+        {
+            settings->save_choice = value;
+        }
     }
 
     fclose(file);
@@ -234,11 +245,12 @@ struct rrc_result rrc_settingsfile_store(struct rrc_settingsfile *settings)
         return rrc_result_create_error_errno(errno, "Failed to open settingsfile");
     }
 
-    rrc_settingsfile_write_header(file, 3);
+    rrc_settingsfile_write_header(file, 4);
 
     TRY(rrc_settingsfile_set_option(file, RRC_SETTINGSFILE_MY_STUFF_KEY, settings->my_stuff));
     TRY(rrc_settingsfile_set_option(file, RRC_SETTINGSFILE_SAVEGAME_KEY, settings->separate_savegame));
     TRY(rrc_settingsfile_set_option(file, RRC_SETTINGSFILE_AUTOUPDATE_KEY, settings->auto_update));
+    TRY(rrc_settingsfile_set_option(file, RRC_SETTINGSFILE_SAVE_CHOICE_KEY, settings->save_choice));
 
     fclose(file);
     return rrc_result_success;

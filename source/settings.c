@@ -17,6 +17,8 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
+#ifndef RRC_PACK_PULSAR // the pack mode's menu is in pack_settings.c
+
 #include "shutdown.h"
 #include "settings.h"
 #include "util.h"
@@ -512,3 +514,5 @@ exit:
     CLEANUP
     return RRC_SETTINGS_EXIT;
 }
+
+#endif

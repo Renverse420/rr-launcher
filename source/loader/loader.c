@@ -23,7 +23,9 @@
 #include <wiiuse/wpad.h>
 #include <ogc/conf.h>
 #include <mxml.h>
+#ifndef RRC_PACK_PULSAR
 #include <wiisocket.h>
+#endif
 
 #include "../gui.h"
 #include "binary_loader.h"
@@ -42,6 +44,7 @@
 #include "../settingsfile.h"
 #include "../versionutils.h"
 #include <bitflags.h>
+#include <packblock.h>
 
 bool rrc_signature_written()
 {
@@ -148,6 +151,48 @@ asm("patch_dol_helper:\n"
     "mtctr 8\n"
     "bctrl\n");
 
+/**
+ * The two cache routines that patch_dol calls through pointers once it has been copied to the safe address space.
+ * They are copied there too, so they must not reach for anything by a relative branch: libogc's own ICInvalidateRange and
+ * DCFlushRange were copied here before, but since libogc 3 DCFlushRange is a wrapper that calls another function.
+ * Each is shorter than the 64 bytes that get copied. r3 = address, r4 = length.
+ */
+void rrc_pic_dc_flush_range(void *addr, u32 size);
+void rrc_pic_ic_invalidate_range(void *addr, u32 size);
+
+asm(".pushsection .text\n"
+    ".balign 4\n"
+    "rrc_pic_dc_flush_range:\n"
+    "cmplwi 4, 0\n"
+    "beqlr\n"
+    "clrlwi 5, 3, 27\n"
+    "add 4, 4, 5\n"
+    "addi 4, 4, 31\n"
+    "srwi 4, 4, 5\n"
+    "mtctr 4\n"
+    "1: dcbf 0, 3\n"
+    "addi 3, 3, 32\n"
+    "bdnz 1b\n"
+    "sync\n"
+    "blr\n"
+    ".balign 4\n"
+    "rrc_pic_ic_invalidate_range:\n"
+    "cmplwi 4, 0\n"
+    "beqlr\n"
+    "clrlwi 5, 3, 27\n"
+    "add 4, 4, 5\n"
+    "addi 4, 4, 31\n"
+    "srwi 4, 4, 5\n"
+    "mtctr 4\n"
+    "1: icbi 0, 3\n"
+    "addi 3, 3, 32\n"
+    "bdnz 1b\n"
+    "sync\n"
+    "isync\n"
+    "blr\n"
+    ".space 64\n"
+    ".popsection\n");
+
 void rrc_loader_load(struct rrc_dol *dol, struct rrc_settingsfile *settings, void *bi2_dest, u32 mem1_hi, u32 mem2_hi, char region)
 {
 
@@ -161,11 +206,17 @@ void rrc_loader_load(struct rrc_dol *dol, struct rrc_settingsfile *settings, voi
     struct rrc_version *runtime_ext_internal_version = (struct rrc_version *)RRC_RUNTIME_EXT_INTERNAL_VERSION;
     if (!rrc_version_equals(runtime_ext_internal_version, &RRC_INTERNAL_VERSION))
     {
+#ifdef RRC_PACK_PULSAR
+        struct rrc_result err = rrc_result_create_error_version_mismatch("The runtime-ext files in sd:/" RRC_RETRO_REWIND_CHANNEL_DIR "\n"
+                                                                         "are from another version of the launcher.\n\n"
+                                                                         "Copy the whole launcher zip to the SD card again.");
+#else
         struct rrc_result err = rrc_result_create_error_version_mismatch("runtime-ext version does not match channel\n"
                                                                          "version!\n\n"
                                                                          "Consider manually updating the channel at this time,\n"
                                                                          "or join our discord if you need further help:\n"
                                                                          "https://discord.gg/retrorewind");
+#endif
         rrc_result_error_check_error_fatal(err);
         return;
     }
@@ -183,7 +234,9 @@ void rrc_loader_load(struct rrc_dol *dol, struct rrc_settingsfile *settings, voi
     rrc_gui_video_fix(region);
 
     rrc_con_update("Final Preparations", 90);
+#ifndef RRC_PACK_PULSAR
     wiisocket_deinit();
+#endif
 
     __IOS_ShutdownSubsystems();
     for (u32 i = 0; i < 32; i++)
@@ -247,6 +300,16 @@ void rrc_loader_load(struct rrc_dol *dol, struct rrc_settingsfile *settings, voi
     *(u8 *)RRC_RR_BITFLAGS = bitflags;
     rrc_invalidate_cache((void *)RRC_SIGNATURE_ADDRESS, 5);
 
+#ifdef RRC_PACK_PULSAR
+    // What a pack other than Retro Rewind is told (packblock.h). Its code takes the launcher's way only with this block there.
+    struct rrc_pack_block *pack_block = (struct rrc_pack_block *)RRC_PACK_BLOCK_ADDRESS;
+    memset(pack_block, 0, sizeof(struct rrc_pack_block));
+    pack_block->magic = RRC_PACK_BLOCK_MAGIC;
+    pack_block->version = RRC_PACK_BLOCK_VERSION;
+    pack_block->save_folder = riivo_out.save_folder;
+    rrc_invalidate_cache((void *)pack_block, sizeof(struct rrc_pack_block));
+#endif
+
     // The last step is to copy the sections from the safe space to where they actually need to be.
     // This requires copying the function itself to the safe address space so we don't overwrite ourselves.
     // It also needs to call `DCFlushRange` but cannot reference it in the function, so we copy it and pass it as a function pointer.
@@ -259,12 +322,12 @@ void rrc_loader_load(struct rrc_dol *dol, struct rrc_settingsfile *settings, voi
     ICInvalidateRange(patch_copy, align_up(PATCH_DOL_LEN, 32));
 
     ic_invalidate_range_t ic_invalidate_range = (ic_invalidate_range_t)align_up(RRC_PATCH_COPY_ADDRESS + PATCH_DOL_LEN, 32);
-    memcpy(ic_invalidate_range, ICInvalidateRange, 64);
+    memcpy(ic_invalidate_range, rrc_pic_ic_invalidate_range, 64);
     DCFlushRange(ic_invalidate_range, 64);
     ICInvalidateRange(ic_invalidate_range, 64);
 
     dc_flush_range_t dc_flush_range = (dc_flush_range_t)align_up(RRC_PATCH_COPY_ADDRESS + PATCH_DOL_LEN + 64, 32);
-    memcpy(dc_flush_range, DCFlushRange, 64);
+    memcpy(dc_flush_range, rrc_pic_dc_flush_range, 64);
     DCFlushRange(dc_flush_range, 64);
     ICInvalidateRange(dc_flush_range, 64);
 

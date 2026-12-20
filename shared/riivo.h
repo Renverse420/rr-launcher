@@ -23,7 +23,9 @@
 #include <dir.h>
 #include "types.h"
 
+#ifndef RRC_RIIVO_XML_PATH // a pack of its own (packs/*.h) names its XML itself
 #define RRC_RIIVO_XML_PATH "/" RRC_RETRO_REWIND_BASE_DIR "/xml/" RRC_RETRO_REWIND_BASE_DIR ".xml"
+#endif
 
 struct rrc_riivo_sd_file
 {

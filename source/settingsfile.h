@@ -28,6 +28,7 @@
 #define RRC_SETTINGSFILE_SEPARATE_SAVEGAME_DEFAULT 0 /* disabled */
 #define RRC_SETTINGSFILE_AUTOUPDATE_DEFAULT 1        /* enabled */
 #define RRC_SETTINGSFILE_PACK_ENABLED_VALUE 1        /* enabled */
+#define RRC_SETTINGSFILE_SAVE_CHOICE_DEFAULT 0       /* the first choice */
 
 #define RRC_SETTINGSFILE_MY_STUFF_CTGP 1
 #define RRC_SETTINGSFILE_MY_STUFF_RR 2
@@ -47,6 +48,8 @@ struct rrc_settingsfile
     u32 my_stuff;
     u32 separate_savegame;
     u32 auto_update;
+    /* Pack mode: which choice of the pack's option starts it (0 = the XML's first), each with its own save folder */
+    u32 save_choice;
 };
 
 /**

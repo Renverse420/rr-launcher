@@ -18,16 +18,33 @@ include $(DEVKITPPC)/wii_rules
 GAME_DOL_LOADER := game_dol_loader
 
 #---------------------------------------------------------------------------------
+# PACK is the pack the launcher is built for: packs/$(PACK).h is included in front of
+# every source file. retrorewind (the default) is the launcher as upstream has it; any
+# other is a Pulsar pack of its own (packs/luminous.h says what that changes), built
+# without the updater and the network libraries, into its own build folder.
+#---------------------------------------------------------------------------------
+PACK ?= retrorewind
+export PACK
+
+#---------------------------------------------------------------------------------
 # TARGET is the name of the output
 # BUILD is the directory where object files & intermediate files will be placed
 # SOURCES is a list of directories containing source code
 # INCLUDES is a list of directories containing extra header files
 #---------------------------------------------------------------------------------
 TARGET		:=	$(notdir $(CURDIR))
+ifeq ($(PACK),retrorewind)
 BUILD		:=	build
+else
+BUILD		:=	build-$(PACK)
+endif
 RELEASE     := $(BUILD)/release
 EXTRA_CFLAGS ?=
+ifeq ($(PACK),retrorewind)
 SOURCES		:=	source source/update source/pngu source/loader shared
+else
+SOURCES		:=	source source/pngu source/loader shared
+endif
 DATA		:=  data
 TEXTURES	:=	textures
 INCLUDES	:=
@@ -39,18 +56,24 @@ INCLUDES	:=
 # Find the length of the `patch_dol` function in $(GAME_DOL_LOADER).c and expose it as a macro, which is needed because we memcpy() it.
 PATCH_DOL_LEN = 0x$(shell $(DEVKITPPC)/bin/powerpc-eabi-objdump $(GAME_DOL_LOADER).o -t | grep ' patch_dol' | awk '{print $$5}')
 
-CFLAGS		= 	-DPATCH_DOL_LEN=$(PATCH_DOL_LEN) $(EXTRA_CFLAGS) -fno-builtin -g -O2 -Wall $(MACHDEP) $(INCLUDE)
+CFLAGS		= 	-DPATCH_DOL_LEN=$(PATCH_DOL_LEN) $(EXTRA_CFLAGS) $(PACK_CFLAGS) -fno-builtin -g -O2 -Wall $(MACHDEP) $(INCLUDE)
 CXXFLAGS	= 	$(CFLAGS)
+# (incbin.S takes the banner's path from the pack's header)
+ASFLAGS		=	$(PACK_CFLAGS)
 
 # compiler flags for the special $(GAME_DOL_LOADER).c file
-GAME_DOL_LOADER_CFLAGS = $(EXTRA_CFLAGS) -O2 -fno-builtin -Wall -g $(MACHDEP) $(INCLUDE)
+GAME_DOL_LOADER_CFLAGS = $(EXTRA_CFLAGS) $(PACK_CFLAGS) -O2 -fno-builtin -Wall -g $(MACHDEP) $(INCLUDE)
 
 LDFLAGS	=	-g $(MACHDEP) -Wl,-Map,$(notdir $@).map
 
 #---------------------------------------------------------------------------------
 # any extra libraries we wish to link with the project
 #---------------------------------------------------------------------------------
+ifeq ($(PACK),retrorewind)
 LIBS	:=	-lcurl -lpng -lfat -lzip -lbz2 -ldi -lmxml -lz -lwiisocket -lmbedtls -lmbedcrypto -lmbedx509 -lwiiuse -lbte -logc -lm
+else
+LIBS	:=	-lpng -lfat -ldi -lmxml -lz -lwiiuse -lbte -logc -lm
+endif
 
 #---------------------------------------------------------------------------------
 # list of directories containing libraries, this must be the top level containing
@@ -66,6 +89,8 @@ ifneq ($(BUILD),$(notdir $(CURDIR)))
 #---------------------------------------------------------------------------------
 
 export OUTPUT	:=	$(CURDIR)/$(TARGET)
+
+export PACK_CFLAGS	:=	-include $(CURDIR)/packs/$(PACK).h
 
 export VPATH	:=	$(foreach dir,$(SOURCES),$(CURDIR)/$(dir)) \
 					$(foreach dir,$(DATA),$(CURDIR)/$(dir)) \
@@ -117,11 +142,11 @@ export LIBPATHS	:=	$(foreach dir,$(LIBDIRS),-L$(dir)/lib) \
 					-L$(LIBOGC_LIB)
 
 export OUTPUT	:=	$(CURDIR)/$(TARGET)
-.PHONY: $(BUILD) build debug beta beta-package clean release run
+.PHONY: $(BUILD) build debug beta beta-package clean release pack-release run
 
 #---------------------------------------------------------------------------------
 $(BUILD):
-	make --no-print-directory -C runtime-ext EXTRA_CFLAGS="$(EXTRA_CFLAGS)"
+	make --no-print-directory -C runtime-ext EXTRA_CFLAGS="$(EXTRA_CFLAGS) $(PACK_CFLAGS)"
 	@[ -d $@ ] || mkdir -p $@
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 
@@ -163,6 +188,20 @@ release: $(BUILD)
 	cp runtime-ext/runtime-ext-* $(RELEASE)/RetroRewindChannel 
 	cp $(OUTPUT).dol $(RELEASE)/apps/RetroRewind/boot.dol
 	cp assets/THIRD_PARTY_NOTICES.txt $(RELEASE)/THIRD_PARTY_NOTICES.txt
+
+# A pack of its own: its folders' names are in packs/$(PACK).mk, what the Homebrew Channel shows in packs/$(PACK)/
+ifneq ($(PACK),retrorewind)
+include packs/$(PACK).mk
+endif
+
+pack-release: $(BUILD)
+	rm -fr $(RELEASE)
+	mkdir -p $(RELEASE)/$(PACK_CHANNEL_DIR)
+	mkdir -p $(RELEASE)/apps/$(PACK_APP_DIR)
+	cp runtime-ext/runtime-ext-*.dol $(RELEASE)/$(PACK_CHANNEL_DIR)
+	cp $(OUTPUT).dol $(RELEASE)/apps/$(PACK_APP_DIR)/boot.dol
+	cp packs/$(PACK)/meta.xml packs/$(PACK)/icon.png $(RELEASE)/apps/$(PACK_APP_DIR)/
+	cp assets/THIRD_PARTY_NOTICES.txt LICENSE $(RELEASE)/$(PACK_CHANNEL_DIR)
 
 #---------------------------------------------------------------------------------
 else

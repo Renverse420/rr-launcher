@@ -29,6 +29,8 @@
 #include <stdlib.h>
 #include "../time.h"
 #include "../vec.h"
+#include "../pack.h"
+#include <strings.h>
 
 #include <ogc/system.h>
 
@@ -370,6 +372,7 @@ struct rrc_result rrc_riivo_patch_loader_parse(struct rrc_settingsfile *settings
     }
 
     out->loader_pul_dest = NULL;
+    out->save_folder = NULL;
     *mem1 -= sizeof(struct rrc_riivo_memory_patch) * MAX_MEMORY_PATCHES;
     out->mem_patches = (void *)*mem1;
     out->mem_patches_count = 0;
@@ -383,6 +386,15 @@ struct rrc_result rrc_riivo_patch_loader_parse(struct rrc_settingsfile *settings
     }
 
     mxml_node_t *xml_top = mxmlLoadFile(NULL, xml_file, NULL);
+#ifdef RRC_PACK_PULSAR
+    // The <patch>es are looked for right below the top node: that has to be <wiidisc>, also in a file that starts with <?xml ?>
+    mxml_node_t *xml_doc = xml_top;
+    xml_top = xml_doc != NULL ? rrc_pack_wiidisc(xml_doc) : NULL;
+    if (xml_top == NULL)
+    {
+        return rrc_result_create_error_corrupted_rr_xml("no <wiidisc> in the xml");
+    }
+#endif
 
     const char *active_patches[MAX_ENABLED_SETTINGS];
     int active_patches_count = 0;
@@ -401,9 +413,16 @@ struct rrc_result rrc_riivo_patch_loader_parse(struct rrc_settingsfile *settings
 
     mxml_index_t *options_index = mxmlIndexNew(xml_top, "option", NULL);
 
+#ifdef RRC_PACK_PULSAR
+    // One option starts the pack; each of its choices lists the pack's patches and one with the <savegame> of a save folder.
+    // A saved choice the XML no longer has: its first.
+    int pack_choice = settings->save_choice < rrc_pack_choice_count(xml_top) ? settings->save_choice : 0;
+    TRY(rrc_patch_loader_append_patches_for_option(xml_top, options_index, RRC_PACK_OPTION, pack_choice + 1, active_patches, &active_patches_count));
+#else
     TRY(rrc_patch_loader_append_patches_for_option(xml_top, options_index, "My Stuff", settings->my_stuff, active_patches, &active_patches_count));
     // Just always enable the pack, there is no setting for this.
     TRY(rrc_patch_loader_append_patches_for_option(xml_top, options_index, "Pack", RRC_SETTINGSFILE_PACK_ENABLED_VALUE, active_patches, &active_patches_count));
+#endif
 
     // NOTE: Separate Savegame is implemented manually rather than using the xml.
 
@@ -418,6 +437,8 @@ struct rrc_result rrc_riivo_patch_loader_parse(struct rrc_settingsfile *settings
 
         // We have a <patch> element. Check if the id is an enabled setting, then process any of its contained <file> and <folder> elements.
         const char *elem_id = mxmlElementGetAttr(cur, "id");
+        if (elem_id == NULL)
+            continue;
         bool enabled = false;
         for (int i = 0; i < active_patches_count; i++)
         {
@@ -429,6 +450,18 @@ struct rrc_result rrc_riivo_patch_loader_parse(struct rrc_settingsfile *settings
         }
         if (!enabled)
             continue;
+
+#ifdef RRC_PACK_PULSAR
+        // Riivolution would redirect the whole save folder; here the game is told where it is and reads its save file from there itself.
+        mxml_node_t *savegame = mxmlFindElement(cur, cur, "savegame", NULL, NULL, MXML_DESCEND_FIRST);
+        const char *save_external = savegame != NULL ? mxmlElementGetAttr(savegame, "external") : NULL;
+        if (save_external != NULL)
+        {
+            char save_folder[128];
+            rrc_pack_resolve_path(save_external, save_folder, sizeof(save_folder));
+            out->save_folder = bump_alloc_string(mem1, save_folder);
+        }
+#endif
 
         mxml_index_t *file_repl_index = mxmlIndexNew(cur, "file", NULL);
         for (mxml_node_t *file = mxmlIndexEnum(file_repl_index); file != NULL; file = mxmlIndexEnum(file_repl_index))
@@ -476,7 +509,7 @@ struct rrc_result rrc_riivo_patch_loader_parse(struct rrc_settingsfile *settings
             // where we barely only have access to a single function.
             if (valuefile_mxml != NULL)
             {
-                if (strcmp(valuefile_mxml, RRC_LOADER_PUL_PATH) == 0)
+                if (strcasecmp(valuefile_mxml, RRC_LOADER_PUL_PATH) == 0)
                 {
                     // Loader.pul specifically is handled manually elsewhere, so make an exception for this.
                     u32 loader_addr = strtoul(addr_mxml, NULL, 16);
@@ -542,7 +575,11 @@ struct rrc_result rrc_riivo_patch_loader_parse(struct rrc_settingsfile *settings
     riivo_disc->filename_replacements = mem1_filename_replacements;
     riivo_disc->filename_replacements_count = filename_replacements.len;
 
+#ifdef RRC_PACK_PULSAR
+    mxmlDelete(xml_doc);
+#else
     mxmlDelete(xml_top);
+#endif
     fclose(xml_file);
     vec_free(&sd_files);
     vec_free(&replacements);

@@ -23,7 +23,12 @@
 #include <gctypes.h>
 #include <errno.h>
 #include <string.h>
+#ifdef RRC_PACK_PULSAR
+// No network in the pack mode: the pack's game downloads its updates itself
+typedef int CURLcode;
+#else
 #include <curl/curl.h>
+#endif
 
 /* The amount of time in seconds to display fatal errors before exiting */
 #define RRC_RESULT_FATAL_SPLASH_TIME_SEC 20
