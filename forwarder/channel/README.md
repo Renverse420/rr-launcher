@@ -98,10 +98,10 @@ screen come up with the forwarder linked at `0x81100000`, and nothing does with 
 controller set-up, also when it is started without any channel, so those runs end at the launcher's screen.)
 
 CTGP Classic's two WADs went through the same tests in Dolphin (2026-12-20): the Wii one from the Wii Menu through to the game, the Wii U one's icon, name
-and banner, its loader in the changed copy, and both with the data cache on. **The Wii U one works on that Wii U too** (the same day). The Wii one has not run on
-a Wii yet.
+and banner, its loader in the changed copy, and both with the data cache on. **The Wii U one works on that Wii U too** (the same day), **and the Wii one on a
+Wii.**
 
 **On a console (2026-12-20, one Wii U, Luminous Redux's):** the first Wii U WAD (the loader, and a forwarder linked at `0x81000000`) installed, showed its banner, and
 stayed black from the moment Start was pressed. **The Wii U WAD as it is now works there**: the same loader, the forwarder linked at `0x81100000`. The
-launcher also starts on that console from the Homebrew Channel. **The Wii WAD has not run on a Wii yet.** Before installing a channel WAD on a console,
+launcher also starts on that console from the Homebrew Channel. **Luminous Redux's Wii WAD has not run on a Wii yet** (CTGP Classic's, made the same way, works on one: above). Before installing a channel WAD on a console,
 have a way back in case its Wii Menu doesn't like it (Priiloader or BootMii): a channel can't be removed from a Wii Menu that doesn't come up.
