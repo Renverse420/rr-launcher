@@ -49,6 +49,7 @@
 #ifdef RRC_PACK_PULSAR
 #include "pack.h"
 #include "pack_install.h"
+#include "pack_channel.h"
 #else
 #include "update/versionsfile.h"
 #include "update/update.h"
@@ -81,6 +82,10 @@ int main(int argc, char **argv)
     // Use a version used by the game that is known to work with pulsar.
     // FIXME: try to use the disk's IOS version?
 #ifdef RRC_PACK_PULSAR
+#ifdef RRC_PACK_CHANNEL
+    // Started from the Homebrew Channel with its hardware access: kept for the next IOS, for the settings' channel install (pack_channel.c)
+    rrc_channel_keep_ahb();
+#endif
     // Without that one (an emulator's empty system memory): the game's own, and failing that too, the one the launcher was started with.
     if (IOS_ReloadIOS(37) != 0 && IOS_ReloadIOS(36) != 0)
     {

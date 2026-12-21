@@ -34,6 +34,7 @@
 #include "pack.h"
 #include "pad.h"
 #include "ui.h"
+#include "pack_channel.h"
 #include <riivo.h>
 #include <stdio.h>
 #include <string.h>
@@ -51,6 +52,9 @@ enum pack_entry
 {
     ENTRY_LAUNCH,
     ENTRY_SAVE_FOLDER,
+#ifdef RRC_PACK_CHANNEL
+    ENTRY_CHANNEL,
+#endif
     ENTRY_EXIT,
     ENTRY_COUNT
 };
@@ -81,6 +85,10 @@ enum rrc_settings_result rrc_settings_display(void *xfb, struct rrc_settingsfile
         stored_settings->save_choice = RRC_SETTINGSFILE_SAVE_CHOICE_DEFAULT;
     }
     u32 saved_choice = stored_settings->save_choice;
+#ifdef RRC_PACK_CHANNEL
+    struct rrc_channel_entry channel;
+    rrc_channel_check(&channel);
+#endif
 
     int selected = ENTRY_LAUNCH;
     enum rrc_settings_result outcome = RRC_SETTINGS_EXIT;
@@ -99,6 +107,9 @@ enum rrc_settings_result rrc_settings_display(void *xfb, struct rrc_settingsfile
         const struct rrc_ui_entry entries[ENTRY_COUNT] = {
             [ENTRY_LAUNCH] = {"Start " RRC_PACK_NAME, NULL, NULL, "Starts with the save folder below."},
             [ENTRY_SAVE_FOLDER] = {"Save folder", name != NULL ? name : "?", place, "The same choices as in Riivolution."},
+#ifdef RRC_PACK_CHANNEL
+            [ENTRY_CHANNEL] = {"Wii Menu channel", channel.value, channel.below, "The launcher as a channel on the Wii Menu."},
+#endif
             [ENTRY_EXIT] = {"Exit", NULL, NULL, "Leaves the launcher."},
         };
         rrc_ui_menu(entries, ENTRY_COUNT, selected);
@@ -135,6 +146,14 @@ enum rrc_settings_result rrc_settings_display(void *xfb, struct rrc_settingsfile
                 stored_settings->save_choice = stored_settings->save_choice + 1 < choice_count ? stored_settings->save_choice + 1 : 0;
                 break;
             }
+#ifdef RRC_PACK_CHANNEL
+            if (selected == ENTRY_CHANNEL && rrc_pad_a_pressed(pad))
+            {
+                rrc_channel_on_press(xfb);
+                rrc_channel_check(&channel);
+                break;
+            }
+#endif
             if (rrc_pad_a_pressed(pad))
             {
                 outcome = selected == ENTRY_LAUNCH ? RRC_SETTINGS_LAUNCH : RRC_SETTINGS_EXIT;

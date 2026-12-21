@@ -17,6 +17,10 @@ second is packed the same way, with the pictures in `classic/` and `forwarder-cl
 The forwarder says on the screen what it is doing (SD card, the launcher's file and its size, "Starting the launcher"), and draws two small marks at the
 lower left: one when everything is shut down, one right before it jumps to the launcher. A channel that stops somewhere on a console shows where.
 
+Installing a WAD: with a WAD manager, or (Luminous Redux, launcher 0.13.0 on) from the launcher itself: its settings menu's entry **Wii Menu channel**
+installs the WAD for the console it runs on from the card's `wad/LuminousLauncher`, when the launcher was started from the Homebrew Channel
+(`../../source/pack_channel.c`; the fork's README says how).
+
 ## Where the forwarder is linked, and why the first channels stayed black
 
 The first channels stayed black on a console from the moment Start was pressed (a Wii U, 2026-12-20), and went through to the game in Dolphin. The cause
