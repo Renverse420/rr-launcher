@@ -15,17 +15,21 @@
 #   -Sharpii <folder>    Sharpii 1.7.3 (https://github.com/mogzol/sharpii): it unpacks and packs the WAD itself, which needs what a WAD's encryption needs.
 #                        It is built for .NET 2.0; where only .NET 4 is there, a Sharpii.exe.config next to it makes it run (written here if missing)
 #   -KeepBanner <file>   a copy of the banner file that went in, to compare with the one a console or an emulator has after installing the WAD
+#   -Banner <file>       another channel's banner file (its content 0, 00000000.app): its banner, icon and sound, with their layouts, animations and
+#                        pictures, go in as they are, with -Title as the names (bnrpack.py --from). -Art is not needed then. CTGP Classic's channel
+#                        has the old CTGP-R Classic channel's (2026-12-21)
 # NOT used: Sharpii's "U8 -p" and its -title. Its archive packer writes each folder's parent wrong, and the Wii Menu never gets past such a channel
 # (black screen after "Press A"): the banner file is built by bnrpack.py, which rebuilds a known-good one byte for byte (bnrpack.py --check).
 # Sharpii's WAD packing leaves a banner file it is given as it is. Its -f makes a signature no console looks at: truchasign.py does that part.
 # A program that lies on 0x81000000..0x8100007F is refused: built with libogc 3 it stops on a console before it has drawn anything (..\Makefile says why).
-param([Parameter(Mandatory = $true)][string]$Template, [Parameter(Mandatory = $true)][string]$Art, [Parameter(Mandatory = $true)][string]$Dol,
+param([Parameter(Mandatory = $true)][string]$Template, [string]$Art = '', [Parameter(Mandatory = $true)][string]$Dol,
     [Parameter(Mandatory = $true)][string]$Out, [Parameter(Mandatory = $true)][string]$Sharpii, [string]$Title = 'Luminous Launcher', [string]$Id = 'ULUM',
-    [switch]$HardwareAccess, [switch]$Direct, [string]$KeepBanner = '', [string]$Python = 'python', [string]$Work = '')
+    [switch]$HardwareAccess, [switch]$Direct, [string]$KeepBanner = '', [string]$Python = 'python', [string]$Work = '', [string]$Banner = '')
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
 if ($Id -notmatch '^[A-Z0-9]{4}$') { throw 'the id has to be 4 capital letters or digits' }
-foreach ($f in $Template, $Dol, "$Sharpii\Sharpii.exe", "$Art\bg.png", "$Art\logo.png", "$Art\conl.png", "$Art\conr.png", "$Art\icon1.png", "$Art\icon2.png", "$Art\sound.wav") { if (-not (Test-Path -LiteralPath $f)) { throw "not found: $f" } }
+$parts = if ($Banner) { @($Banner) } elseif ($Art) { @("$Art\bg.png", "$Art\logo.png", "$Art\conl.png", "$Art\conr.png", "$Art\icon1.png", "$Art\icon2.png", "$Art\sound.wav") } else { throw 'either -Art or -Banner' }
+foreach ($f in @($Template, $Dol, "$Sharpii\Sharpii.exe") + $parts) { if (-not (Test-Path -LiteralPath $f)) { throw "not found: $f" } }
 if (-not (Test-Path -LiteralPath "$Sharpii\Sharpii.exe.config")) {
     [IO.File]::WriteAllText("$Sharpii\Sharpii.exe.config", "<?xml version=`"1.0`"?>`r`n<configuration>`r`n  <startup useLegacyV2RuntimeActivationPolicy=`"true`">`r`n    <supportedRuntime version=`"v4.0`" sku=`".NETFramework,Version=v4.0`"/>`r`n  </startup>`r`n</configuration>`r`n")
     "   (wrote $Sharpii\Sharpii.exe.config, so that Sharpii runs on .NET 4)"
@@ -63,7 +67,8 @@ try {
     $pictures = [ordered]@{ 'banner:arc/timg/SnesBG.tpl' = 'bg'; 'banner:arc/timg/SnesLogo.tpl' = 'logo'; 'banner:arc/timg/SnesConL.tpl' = 'conl'; 'banner:arc/timg/SnesConR.tpl' = 'conr'
         'icon:arc/timg/SnesIcon1.tpl' = 'icon1'; 'icon:arc/timg/SnesIcon2.tpl' = 'icon2' }
     $more = @(); foreach ($k in $pictures.Keys) { $more += @('--picture', "$k=$Art\$($pictures[$k]).png") }
-    "   banner: $(Invoke-Python (@("$here\bnrpack.py", "$Work\wad\00000000.app", "$Work\00000000.app", '--title', $Title, '--sound', "$Art\sound.wav") + $more))"
+    if ($Banner) { "   banner: $(Invoke-Python @("$here\bnrpack.py", '--from', $Banner, "$Work\00000000.app", '--title', $Title))" }
+    else { "   banner: $(Invoke-Python (@("$here\bnrpack.py", "$Work\wad\00000000.app", "$Work\00000000.app", '--title', $Title, '--sound', "$Art\sound.wav") + $more))" }
     Copy-Item -LiteralPath "$Work\00000000.app" "$Work\wad\00000000.app" -Force
     if ($Direct) {
         "   $(Invoke-Python @("$here\dolboot.py", $Dol, "$Work\boot.dol"))"

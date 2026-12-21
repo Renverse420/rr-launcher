@@ -6,6 +6,9 @@
   python bnrpack.py <template 00000000.app> <out.app> --title <name> --sound <x.wav> [--picture banner:arc/timg/Name.tpl=<x.png>] ...
         the template's own archives with new pictures in the named textures (tplswap.py: each texture's own header stays, so a picture has to have
         its texture's size), a new sound and new names. Nothing is added to the archives and nothing left out; layout and animations stay as they are
+  python bnrpack.py --from <another channel's 00000000.app> <out.app> --title <name>
+        that channel's banner, icon and sound as they are (layout, animations, pictures, sound: their bytes are taken over), with new names. Each
+        part's MD5 and archive are checked first
 Sharpii 1.7.3's own "U8 -p" can't be used for this: it writes each folder's parent as a number far outside the archive, and the Wii Menu then never
 gets past reading the channel (seen in Dolphin's emulated Wii Menu: black screen after "Press A"). The formats: wiibrew.org (U8 archive, IMET, IMD5, LZ77)."""
 import hashlib
@@ -229,9 +232,36 @@ def check(path):
     return ok and same
 
 
+def take_over(source, out, title):
+    """another channel's banner file with new names: its three parts byte for byte"""
+    parts = split(open(source, "rb").read())
+    files = parts["files"]
+    icon_plain, banner_plain, sound_plain = parts["sizes"]
+    for name, plain in (("banner.bin", banner_plain), ("icon.bin", icon_plain)):
+        packed = files["meta/" + name]
+        assert packed[:4] == b"IMD5" and hashlib.md5(packed[32:]).digest() == packed[16:32], name + ": its MD5 is wrong"
+        archive = lz77_unpack(packed[32:]) if packed[32:36] == b"LZ77" else packed[32:]
+        assert len(archive) == plain, name + ": not the size the header says"
+        listed = u8_read(archive)
+        assert any(p.endswith(".brlyt") for p, c in listed) and any(p.endswith(".brlan") for p, c in listed), name + ": no layout or no animation"
+    sound = files["meta/sound.bin"]
+    assert sound[:4] == b"IMD5" and hashlib.md5(sound[32:]).digest() == sound[16:32] and len(sound) - 32 == sound_plain, "sound.bin: its MD5 or size is wrong"
+    assert sound[32:36] in (b"RIFF", b"BNS "), "sound.bin: neither a wave file nor BNS"
+    names = [title if old else "" for old in parts["names"]]
+    app = build(names, parts["flag"], files["meta/banner.bin"], files["meta/icon.bin"], sound, banner_plain, icon_plain)
+    again = split(app)
+    assert all(again["files"][k] == files[k] for k in ("meta/banner.bin", "meta/icon.bin", "meta/sound.bin")) and again["sizes"] == parts["sizes"]
+    open(out, "wb").write(app)
+    print("%s: %d bytes; banner, icon and sound of %s as they are (sound %d bytes, %s); names %r" % (out.replace("\\", "/").split("/")[-1], len(app),
+          source.replace("\\", "/").split("/")[-1], sound_plain, sound[32:36].decode("latin-1").strip(), sorted(set(n for n in names if n))))
+
+
 def main():
     if sys.argv[1] == "--check":
         sys.exit(0 if check(sys.argv[2]) else 1)
+    if sys.argv[1] == "--from":
+        take_over(sys.argv[2], sys.argv[3], sys.argv[sys.argv.index("--title") + 1])
+        return
     template, out = sys.argv[1], sys.argv[2]
     title = sys.argv[sys.argv.index("--title") + 1]
     wav = open(sys.argv[sys.argv.index("--sound") + 1], "rb").read()

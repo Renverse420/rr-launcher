@@ -80,6 +80,11 @@ powershell -File pack_channel.ps1 -Template RetroRewindVWii.wad -Art art -Dol ..
 
 For CTGP Classic: `make_art_classic.py --sound-only` and `classic/*.png`, `make -C .. PACK=classic`, and for `pack_channel.ps1` also `-Title "CTGP Classic" -Id UCTC`.
 
+Since 2026-12-21 CTGP Classic's channel has the banner, icon and sound of the old CTGP-R Classic channel (title `CTRC`) instead, with their own
+layouts and animations: `pack_channel.ps1 -Banner <that WAD's 00000000.app> -Title "CTGP Classic" -Id UCTC` (no `-Art`), which takes the three parts over
+byte for byte with the new names (`bnrpack.py --from`). That banner file is not in this repository, like the template. `classic/` and
+`make_art_classic.py` made the channel's pictures before.
+
 ## Two things that go wrong otherwise
 
 - **Sharpii's own archive packer (`U8 -p`) must not build the banner.** It writes each folder's parent entry wrong. Its own unpacker doesn't mind, but
