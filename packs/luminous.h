@@ -77,7 +77,8 @@
    Its title is 00010001 and the four letters the WADs are packed with (forwarder/channel/pack_channel.ps1 -Id ULUM). */
 #define RRC_PACK_CHANNEL 1
 #define RRC_PACK_CHANNEL_TITLE 0x00010001554C554DULL
-#define RRC_PACK_CHANNEL_DIR "/wad/LuminousLauncher"
+#define RRC_PACK_CHANNEL_FOLDER "wad/LuminousLauncher"
+#define RRC_PACK_CHANNEL_DIR "/" RRC_PACK_CHANNEL_FOLDER
 #define RRC_PACK_CHANNEL_WAD_WII "Luminous Launcher Channel (Wii).wad"
 #define RRC_PACK_CHANNEL_WAD_WIIU "Luminous Launcher Channel (Wii U).wad"
 

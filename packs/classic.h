@@ -52,4 +52,14 @@
 #define RRC_PACK_BANNER_WIDE "../packs/classic/banner16_9.png"
 #define RRC_PACK_LOOK_DIR "/" RRC_RETRO_REWIND_BASE_DIR "/Launcher"
 
+/* The launcher's own channel for the Wii Menu (forwarder/, source/pack_channel.c): the settings menu's entry installs it, from the
+   WADs the pack's zip has in its wad folder, the one for a Wii U on a Wii U. Only from the Homebrew Channel (meta.xml's ahb_access).
+   Its title is 00010001 and the four letters the WADs are packed with (forwarder/channel/pack_channel.ps1 -Id UCTC). */
+#define RRC_PACK_CHANNEL 1
+#define RRC_PACK_CHANNEL_TITLE 0x0001000155435443ULL
+#define RRC_PACK_CHANNEL_FOLDER "wad/CTGPClassicLauncher"
+#define RRC_PACK_CHANNEL_DIR "/" RRC_PACK_CHANNEL_FOLDER
+#define RRC_PACK_CHANNEL_WAD_WII "CTGP Classic Launcher Channel (Wii).wad"
+#define RRC_PACK_CHANNEL_WAD_WIIU "CTGP Classic Launcher Channel (Wii U).wad"
+
 #endif

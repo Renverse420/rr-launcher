@@ -1029,13 +1029,19 @@ void rrc_ui_menu(const struct rrc_ui_entry *entries, int count, int chosen)
 #ifdef RRC_UI_LINES
     int y = 112;
 #else
-    int y = 92;
+    /* four entries or more (the Wii Menu channel's): a little closer together, so that the help still fits under them */
+    const bool is_compact = count > 3;
+    int y = is_compact ? 84 : 92;
 #endif
     for (int i = 0; i < count; i++)
     {
         const struct rrc_ui_entry *entry = &entries[i];
         bool is_chosen = i == chosen;
+#ifdef RRC_UI_LINES
         int height = i == 0 ? 54 : 48;
+#else
+        int height = i == 0 ? (is_compact ? 48 : 54) : (is_compact ? 44 : 48);
+#endif
         struct box_look look = {rgb(34, 35, 46), rgb(20, 20, 28), 222, rgb(104, 108, 126), 2.0f, 0.0f};
         draw_entry_box(left, y, width, height, 11, is_chosen, look);
         const struct colour *under = is_chosen ? &shade : &dark;
@@ -1071,15 +1077,20 @@ void rrc_ui_menu(const struct rrc_ui_entry *entries, int count, int chosen)
                 draw_arrow(right - 12, y + height / 2, false, letters);
 #endif
         }
+#ifdef RRC_UI_LINES
         y += height + 14;
+#else
+        y += height + (is_compact ? 10 : 14);
+#endif
         if (entry->below != NULL)
         {
 #ifdef RRC_UI_LINES
             draw_text(FACE_SMALL, left + 24, y + 5, entry->below, FAINT, &dark);
+            y += 24;
 #else
             draw_text(FACE_SMALL, left + 24, y + 5, entry->below, TEXT, &dark);
+            y += is_compact ? 22 : 24;
 #endif
-            y += 24;
         }
     }
     if (entries[chosen].help != NULL)
@@ -1096,8 +1107,8 @@ void rrc_ui_menu(const struct rrc_ui_entry *entries, int count, int chosen)
         draw_text(face, ui_width - 30.0f - text_width(face, help), HELP_BASELINE, help, TEXT, &dark);
 #else
         struct box_look look = {DARK, DARK, 140, DARK, 0.0f, 0.0f};
-        draw_box(left, 344, width, 36, 9, &look);
-        draw_text_centered(FACE_BODY, ui_width / 2, 368, entries[chosen].help, TEXT, NULL);
+        draw_box(left, is_compact ? 352 : 344, width, 36, 9, &look);
+        draw_text_centered(FACE_BODY, ui_width / 2, is_compact ? 376 : 368, entries[chosen].help, TEXT, NULL);
 #endif
     }
     static const struct hint hints[] = {{"A", "Choose"}, {"HOME", "Exit"}};

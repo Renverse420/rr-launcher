@@ -414,7 +414,7 @@ void rrc_channel_on_press(void *xfb)
     if (state.dolphin)
     {
         char *lines[] = {"The channel in Dolphin", "", "Dolphin installs a channel's WAD itself (Tools, Install WAD), from the folder",
-                         "wad/LuminousLauncher of its SD card."};
+                         RRC_PACK_CHANNEL_FOLDER " of its SD card."};
         message(xfb, lines, 4);
         return;
     }

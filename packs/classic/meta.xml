@@ -2,12 +2,13 @@
 <app version="1">
   <name>CTGP Classic Launcher</name>
   <coder>Retro Rewind Team (launcher), CTGP Classic pack mode added</coder>
-  <version>0.11.0</version>
-  <release_date>20261220</release_date>
+  <version>0.13.0</version>
+  <release_date>20261221</release_date>
   <short_description>Starts CTGP Classic without Riivolution</short_description>
   <long_description>Starts the CTGP Classic pack for Mario Kart Wii from the SD card, without Riivolution.
 
-Needs the pack on the SD card as its zip has it (ctgpclassicB and Riivolution folders) and a Mario Kart Wii disc.
+Needs the pack on the SD card as its zip has it (ctgpclassicB and Riivolution folders) and a Mario Kart Wii disc. Its settings can install the launcher as a channel on the Wii Menu.
 
 Made from the Retro Rewind Team's launcher (https://github.com/Retro-Rewind-Team/rr-launcher), GPLv3. Not a product of the Retro Rewind Team.</long_description>
+  <ahb_access/>
 </app>
