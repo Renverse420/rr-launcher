@@ -27,8 +27,18 @@ struct pad_state rrc_pad_buttons()
     WPAD_ScanPads();
     PAD_ScanPads();
 
+#ifdef RRC_PACK_PULSAR
+    // Whichever is connected: nothing starts without a button here, and a Wii Remote need not have become the first one
+    u32 wpad = 0;
+    u32 gc = 0;
+    for (int i = 0; i < WPAD_MAX_WIIMOTES; i++)
+        wpad |= WPAD_ButtonsDown(i);
+    for (int i = 0; i < PAD_CHANMAX; i++)
+        gc |= PAD_ButtonsDown(i);
+#else
     u32 wpad = WPAD_ButtonsDown(0);
     u32 gc = PAD_ButtonsDown(0);
+#endif
 
     struct pad_state state = {.wpad = wpad, .gc = gc};
     return state;

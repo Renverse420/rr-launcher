@@ -23,6 +23,7 @@
 /*
     settings.c's menu cut down to what a pack needs: Launch, the save folder, Save changes, Exit.
     The save folder's choices are the pack option's <choice>s in the XML, the same list Riivolution shows.
+    It is the first thing the launcher shows once the disc is there, and it waits for the player (main.c).
 */
 
 #include "shutdown.h"
@@ -32,6 +33,7 @@
 #include "settingsfile.h"
 #include "prompt.h"
 #include "pack.h"
+#include "pack_install.h"
 #include "pad.h"
 #include "ui.h"
 #include "pack_channel.h"
@@ -88,6 +90,9 @@ enum rrc_settings_result rrc_settings_display(void *xfb, struct rrc_settingsfile
 #ifdef RRC_PACK_CHANNEL
     struct rrc_channel_entry channel;
     rrc_channel_check(&channel);
+#endif
+#ifdef RRC_PACK_INSTALLS
+    rrc_pack_install_menu(true);
 #endif
 
     int selected = ENTRY_LAUNCH;
@@ -168,6 +173,10 @@ enum rrc_settings_result rrc_settings_display(void *xfb, struct rrc_settingsfile
         rrc_result_error_check_error_normal(res, xfb);
     }
 
+#ifdef RRC_PACK_INSTALLS
+    if (outcome == RRC_SETTINGS_LAUNCH)
+        rrc_pack_install_menu(false);
+#endif
     mxmlDelete(xml_top);
     return outcome;
 }
@@ -229,6 +238,9 @@ enum rrc_settings_result rrc_settings_display(void *xfb, struct rrc_settingsfile
     u32 saved_choice = stored_settings->save_choice;
 
     rrc_con_clear(true);
+#ifdef RRC_PACK_INSTALLS
+    rrc_pack_install_menu(true);
+#endif
 
     int selected = ENTRY_LAUNCH;
     const char *status_message = "";
@@ -355,6 +367,10 @@ enum rrc_settings_result rrc_settings_display(void *xfb, struct rrc_settingsfile
         usleep(RRC_WPAD_LOOP_TIMEOUT);
     }
 
+#ifdef RRC_PACK_INSTALLS
+    if (outcome == RRC_SETTINGS_LAUNCH)
+        rrc_pack_install_menu(false);
+#endif
     mxmlDelete(xml_top);
     return outcome;
 }

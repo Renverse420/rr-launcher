@@ -296,8 +296,8 @@ int main(int argc, char **argv)
     }
 #endif
 
-    bool crashed = false;
 #ifndef RRC_PACK_PULSAR // (a pack's game has its own crash screen and leaves no note for the launcher)
+    bool crashed = false;
     if (rrc_launched_after_crash())
     {
         crashed = true;
@@ -350,8 +350,7 @@ int main(int argc, char **argv)
     rrc_dbg_printf("FST size: %d\n", data_header->fst_size << 2);
 
 #ifdef RRC_PACK_PULSAR
-    bool loaded_from_rr = false;
-    // The game restarted itself into the launcher (it has downloaded an update): straight on, no countdown, no settings.
+    // The game restarted itself into the launcher (it has downloaded an update): straight on, without the menu.
     // The code that did this knows the launcher, whatever the pack underneath says.
     bool restart_requested = rrc_pack_restart_requested(argc, argv);
 
@@ -373,9 +372,9 @@ int main(int argc, char **argv)
             "",
             "An older beta's game crashes when it is started from here.",
             "If the game has already downloaded a newer beta itself,",
-            "it will start fine: choose Launch anyway."};
+            "it will start fine: choose Continue."};
 
-        enum rrc_prompt_result result = rrc_prompt_2_options(xfb, lines, 6, "Exit", "Launch anyway", RRC_PROMPT_RESULT_CANCEL, RRC_PROMPT_RESULT_OK);
+        enum rrc_prompt_result result = rrc_prompt_2_options(xfb, lines, 6, "Exit", "Continue", RRC_PROMPT_RESULT_CANCEL, RRC_PROMPT_RESULT_OK);
         if (result != RRC_PROMPT_RESULT_OK)
         {
             exit(0);
@@ -405,47 +404,41 @@ int main(int argc, char **argv)
     }
 #endif
 
-#define INTERRUPT_TIME 5000000 /* 5 seconds */
     rrc_con_clear(true);
 
 #ifdef RRC_PACK_PULSAR
     if (restart_requested && !first_open)
     {
+        // The game restarted itself, and what for was chosen there: straight on
 #ifdef RRC_PACK_UI
         rrc_ui_notice("Restarting " RRC_PACK_NAME "...");
-        goto interrupt_loop_end;
-#endif
-        rrc_con_print_text_centered(_RRC_ACTION_ROW, "Restarting " RRC_PACK_NAME "...");
-        goto interrupt_loop_end;
-    }
-#endif
-
-#ifdef RRC_PACK_UI
-    s64 countdown_start = gettime();
-    int countdown_shown = -1;
 #else
+        rrc_con_print_text_centered(_RRC_ACTION_ROW, "Restarting " RRC_PACK_NAME "...");
+#endif
+    }
+    else
+    {
+        // The menu comes first and waits: the game never starts by itself. (Up to 0.13.0 it did after five seconds, and B in that
+        // time opened the menu. A Wii Remote is often not connected yet by then, so that there was nothing to choose.)
+        struct rrc_result r;
+        enum rrc_settings_result chosen = rrc_settings_display(xfb, &stored_settings, &r);
+        rrc_result_error_check_error_fatal(r);
+        if (chosen != RRC_SETTINGS_LAUNCH)
+        {
+            return 0;
+        }
+    }
+#else
+#define INTERRUPT_TIME 5000000 /* 5 seconds */
     if (!first_open)
     {
         rrc_con_print_text_centered(_RRC_ACTION_ROW, "Press A to launch, or press B to load settings.");
         rrc_con_print_text_centered(_RRC_ACTION_ROW + 1, "Auto-launching in 5 seconds...");
     }
-#endif
 
     for (int i = 0; i < INTERRUPT_TIME / RRC_WPAD_LOOP_TIMEOUT; i++)
     {
         rrc_shutdown_check();
-
-#ifdef RRC_PACK_UI
-        // (the clock ends this, not the number of rounds: drawing takes time too)
-        int countdown_left = INTERRUPT_TIME / 1000 - (int)diff_msec(countdown_start, gettime());
-        if (!first_open && countdown_left <= 0)
-            break;
-        if (!first_open && countdown_left / 40 != countdown_shown)
-        {
-            countdown_shown = countdown_left / 40;
-            rrc_ui_countdown(countdown_left, INTERRUPT_TIME / 1000);
-        }
-#endif
 
         struct pad_state pad = rrc_pad_buttons();
 
@@ -458,12 +451,7 @@ int main(int argc, char **argv)
             break;
         }
         // Only allow auto launch if this is a successful first boot
-#ifdef RRC_TEST_MENU
-        // A test build: straight into the settings, for a picture of them
-        else if (true)
-#else
         else if (rrc_pad_b_pressed(pad) || first_open || loaded_from_rr || crashed)
-#endif
         {
             struct rrc_result r;
             int out = rrc_settings_display(xfb, &stored_settings, &r);
@@ -481,6 +469,7 @@ int main(int argc, char **argv)
         usleep(RRC_WPAD_LOOP_TIMEOUT);
     }
 interrupt_loop_end:
+#endif
 
     rrc_con_clear(true);
 

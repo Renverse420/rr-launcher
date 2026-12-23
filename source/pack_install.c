@@ -49,7 +49,8 @@
        looks at what is there, so the whole pass can be run again from the top. The game is not started in between: a start
        with Commit.pul there finishes the pass first.
     3. Trial.pul marks the pass as done. From then on each start without the game's Good.pul is counted, and after
-       RRC_INSTALL_MAX_STARTS the same ops are undone from Old/, again by renames that can be repeated (Undo.pul).
+       RRC_INSTALL_MAX_STARTS the same ops are undone from Old/, again by renames that can be repeated (Undo.pul). While
+       the menu waits for the player the count is taken back (rrc_pack_install_menu).
     4. The list itself is never written to. Deleting it is what ends an install, whichever way it went; whatever is still
        lying around then is removed at the next start.
 
@@ -76,6 +77,9 @@ struct install
     int moves;             /* files put somewhere or removed in this run */
     bool launcher_changed; /* some of them the launcher's own */
 };
+
+/* The marker this start was counted with (RRC_INSTALL_START_FILE); empty: it wasn't */
+static char start_marker[16] = "";
 
 /* The install at hand, for the helpers that only know paths (one at a time: rrc_pack_install_pending) */
 static struct install *current = NULL;
@@ -1243,9 +1247,8 @@ enum rrc_install_outcome rrc_pack_install_pending(void *xfb, bool is_again)
             tell(&in, line, "The pack is the beta it was before again.", "");
             goto done;
         }
-        char name[16];
-        snprintf(name, sizeof(name), RRC_INSTALL_START_FILE, starts + 1);
-        marker_make(name);
+        snprintf(start_marker, sizeof(start_marker), RRC_INSTALL_START_FILE, starts + 1);
+        marker_make(start_marker);
     }
 
 done:
@@ -1253,6 +1256,19 @@ done:
     free(in.buffer);
     free(all);
     return in.launcher_changed ? RRC_INSTALL_LAUNCHER : changed ? RRC_INSTALL_CHANGED : RRC_INSTALL_NOTHING;
+}
+
+void rrc_pack_install_menu(bool is_waiting)
+{
+#ifdef RRC_TEST_INSTALL
+    rrc_test_print("MENU: %s%s%s\n", is_waiting ? "up, waiting for the player" : "the player starts the game", start_marker[0] != '\0' ? ", " : "", start_marker);
+#endif
+    if (start_marker[0] == '\0')
+        return;
+    if (is_waiting)
+        marker_remove(start_marker);
+    else
+        marker_make(start_marker);
 }
 
 #endif

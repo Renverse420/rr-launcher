@@ -46,6 +46,13 @@ enum rrc_install_outcome
 };
 enum rrc_install_outcome rrc_pack_install_pending(void *xfb, bool is_again);
 
+/*
+    The menu is up and waits for the player (true), or the player has started the game from it (false). Waiting is no start of an
+    installed beta that still has to show that it starts: who looks at the menu and leaves again, or switches the console off
+    there, must not bring the old beta back. Whatever goes wrong before the menu or after it counts as before.
+*/
+void rrc_pack_install_menu(bool is_waiting);
+
 #endif
 
 #endif

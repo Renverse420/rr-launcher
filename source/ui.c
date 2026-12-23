@@ -651,7 +651,6 @@ static struct
     char title[64];
     char note[96];
     bool is_warning;
-    bool has_keys;
     u8 *under;
 } bar_screen;
 
@@ -690,37 +689,26 @@ static void draw_bar(float part, const char *number)
     }
 }
 
-static void show_bar_screen(const char *title, const char *note, bool is_warning, bool has_keys, float part, const char *number)
+static void show_bar_screen(const char *title, const char *note, bool is_warning, float part, const char *number)
 {
     if (canvas == NULL)
         return;
     struct colour big_edge = BIG_EDGE;
     const size_t under_size = (BAR_ROWS_TO - BAR_ROWS_FROM) * ROW_BYTES;
-    bool is_same = bar_screen.is_up && bar_screen.under != NULL && bar_screen.is_warning == is_warning && bar_screen.has_keys == has_keys &&
+    bool is_same = bar_screen.is_up && bar_screen.under != NULL && bar_screen.is_warning == is_warning &&
                    strncmp(bar_screen.title, title, sizeof(bar_screen.title) - 1) == 0 && strncmp(bar_screen.note, note, sizeof(bar_screen.note) - 1) == 0;
     if (is_same)
         memcpy(canvas + BAR_ROWS_FROM * ROW_BYTES, bar_screen.under, under_size);
     else
     {
         start_screen();
-        draw_window(520, 150, has_keys ? 344 : 330);
+        draw_window(520, 150, 330);
         draw_text_centered(FACE_TITLE, ui_width / 2, 206, title, WHITE, &big_edge);
-        if (has_keys)
-        {
-            float x = draw_key(ui_width / 2 - 150, 306, "A");
-            draw_text(FACE_BODY, x + 2, 312, "Start now", TEXT, NULL);
-            x = draw_key(ui_width / 2 + 40, 306, "B");
-            draw_text(FACE_BODY, x + 2, 312, "Settings", TEXT, NULL);
-            static const struct hint hints[] = {{"HOME", "Exit"}};
-            draw_hints(hints, 1);
-        }
-        else
-            draw_text_centered(FACE_SMALL, ui_width / 2, 308, note, is_warning ? rgb(RRC_UI_TITLE) : FAINT, NULL);
+        draw_text_centered(FACE_SMALL, ui_width / 2, 308, note, is_warning ? rgb(RRC_UI_TITLE) : FAINT, NULL);
         draw_versions();
         snprintf(bar_screen.title, sizeof(bar_screen.title), "%s", title);
         snprintf(bar_screen.note, sizeof(bar_screen.note), "%s", note);
         bar_screen.is_warning = is_warning;
-        bar_screen.has_keys = has_keys;
         if (bar_screen.under == NULL)
             bar_screen.under = malloc(under_size);
         if (bar_screen.under != NULL)
@@ -761,14 +749,14 @@ void rrc_ui_progress(const char *action, int percent)
     {
         if (strncmp(action, words[i].action, strlen(words[i].action)) != 0)
             continue;
-        show_bar_screen(words[i].title, action, false, false, percent / 100.0f, number);
+        show_bar_screen(words[i].title, action, false, percent / 100.0f, number);
         return;
     }
     /* The installer's: "v5 Beta 32: getting the files ready", perhaps with a second line about what not to do (pack_install.c) */
     const char *colon = strstr(action, ": ");
     if (colon == NULL)
     {
-        show_bar_screen(action, "", false, false, percent / 100.0f, number);
+        show_bar_screen(action, "", false, percent / 100.0f, number);
         return;
     }
     const char *what = colon + 2;
@@ -792,16 +780,7 @@ void rrc_ui_progress(const char *action, int percent)
         if (note[0] >= 'a' && note[0] <= 'z')
             note[0] -= 'a' - 'A';
     }
-    show_bar_screen(title, note, more != NULL, false, percent / 100.0f, number);
-}
-
-void rrc_ui_countdown(int ms_left, int ms_total)
-{
-    char title[48];
-    if (ms_left < 0)
-        ms_left = 0;
-    snprintf(title, sizeof(title), "Starting in %d...", (ms_left + 999) / 1000);
-    show_bar_screen(title, "", false, true, 1.0f - (float)ms_left / ms_total, NULL);
+    show_bar_screen(title, note, more != NULL, percent / 100.0f, number);
 }
 
 void rrc_ui_notice(const char *line)

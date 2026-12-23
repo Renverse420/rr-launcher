@@ -37,9 +37,6 @@ void rrc_ui_init(void *xfb);
 /* What rrc_con_update says: what the launcher is doing (the texts the console shows, turned into plain words), and how far it is */
 void rrc_ui_progress(const char *action, int percent);
 
-/* Before the game starts by itself */
-void rrc_ui_countdown(int ms_left, int ms_total);
-
 /* One line in a window, for a moment in which nothing can be pressed */
 void rrc_ui_notice(const char *line);
 
