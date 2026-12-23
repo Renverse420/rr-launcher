@@ -3,7 +3,7 @@
     python make_screen.py --menus <folder with the pack's Title.szs> --font <folder with MPLUSRounded1c-ExtraBold.ttf> [--out <folder>]
 
 Writes banner4_3.png and banner16_9.png, 640 x 480 each: what lies behind everything that source/ui.c draws. The 16:9 one is drawn 854 wide and squeezed to
-640, as a console set to 16:9 makes the TV stretch it back. And icon.png, 128 x 48, for the Homebrew Channel.
+640, as a console set to 16:9 makes the TV stretch it back. (icon.png, 128 x 48, for the Homebrew Channel is a picture of its own and not made here.)
   - slate grey with fine lines and a faint ring, as behind the pack's title screen (drawn here)
   - the menus' bands with their orange line, and the checkers in their corners: the pack's own textures (bg/timg/tt_obi_*.tpl in Title.szs)
   - the pack's name where its menus have their title; the font is M PLUS Rounded 1c (assets/ui_font)
@@ -102,20 +102,6 @@ def screen(textures, width, font_file):
     return picture
 
 
-def icon(textures, font_file):
-    k = 4
-    picture = slate(128 * k, 48 * k, 4 * k)
-    top = band(textures, "top", 128 * k)
-    top = top.crop((0, 0, top.width, top.height)).resize((128 * k, round(top.height * 0.62)), Image.LANCZOS)
-    picture.paste(top, (0, 0 - round(10 * k / 4)), top)
-    check = textures["check"].resize((34 * k, 12 * k), Image.LANCZOS)
-    picture.paste(check, (95 * k, 36 * k), check)
-    for text, size, y in (("CTGP", 22, 22), ("Classic", 18, 41)):
-        font = ImageFont.truetype(font_file, size * k)
-        name_on(picture, (8 * k, y * k), text, font, 2 * k)
-    return picture.resize((128, 48), Image.LANCZOS)
-
-
 def main():
     options = argparse.ArgumentParser()
     options.add_argument("--menus", required=True)
@@ -127,8 +113,7 @@ def main():
         textures = load_textures(args.menus, work)
     screen(textures, 640, font_file).save(os.path.join(args.out, "banner4_3.png"), optimize=True)
     screen(textures, 854, font_file).resize((640, 480), Image.LANCZOS).save(os.path.join(args.out, "banner16_9.png"), optimize=True)
-    icon(textures, font_file).save(os.path.join(args.out, "icon.png"), optimize=True)
-    for name in ("banner4_3.png", "banner16_9.png", "icon.png"):
+    for name in ("banner4_3.png", "banner16_9.png"):
         print("%s: %d bytes" % (name, os.path.getsize(os.path.join(args.out, name))))
 
 
