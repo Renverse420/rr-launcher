@@ -8,6 +8,9 @@
         its texture's size), a new sound and new names. Nothing is added to the archives and nothing left out; layout and animations stay as they are,
         but for:
         --place banner:<pane>=<x>,<y>: the pane of that name in the layout goes to this place (0,0 is the middle, y goes up); nothing else of the layout changes
+        --size banner:<pane>=<w>,<h>: it gets this size
+        --wide banner:<pane>: it keeps its proportions on a 16:9 screen (which otherwise stretches the whole layout)
+        --resize: the pictures of the banner may have other sizes than the template's textures
   python bnrpack.py --from <another channel's 00000000.app> <out.app> --title <name>
         that channel's banner, icon and sound as they are (layout, animations, pictures, sound: their bytes are taken over), with new names. Each
         part's MD5 and archive are checked first
@@ -258,8 +261,8 @@ def take_over(source, out, title):
           source.replace("\\", "/").split("/")[-1], sound_plain, sound[32:36].decode("latin-1").strip(), sorted(set(n for n in names if n))))
 
 
-def place(brlyt, moves):
-    """a layout with the panes in moves (name -> (x, y)) moved there: two numbers of each pane change, no length does"""
+def place(brlyt, moves, sizes, wide):
+    """a layout with panes moved (name -> (x, y)), resized (name -> (w, h)) or kept in proportion on 16:9 (names): no length in it changes"""
     assert brlyt[:4] == b"RLYT", "not a layout"
     size, hsize, count = struct.unpack(">IHH", brlyt[8:16])
     out = bytearray(brlyt)
@@ -269,13 +272,18 @@ def place(brlyt, moves):
         tag, length = struct.unpack(">4sI", brlyt[at:at + 8])
         if tag in (b"pan1", b"pic1", b"txt1", b"wnd1", b"bnd1"):
             name = brlyt[at + 12:at + 28].split(b"\0")[0].decode("latin-1")
+            assert name not in done, "two panes are called " + name
+            done.add(name)
             if name in moves:
-                assert name not in done, "two panes are called " + name
                 struct.pack_into(">ff", out, at + 36, *moves[name])
-                done.add(name)
+            if name in sizes:
+                struct.pack_into(">ff", out, at + 68, *sizes[name])
+            if name in wide:
+                out[at + 8] |= 4
         at += length
     assert at == size == len(brlyt), "the layout's sections don't add up"
-    assert done == set(moves), "not in the layout: %s" % sorted(set(moves) - done)
+    asked = set(moves) | set(sizes) | wide
+    assert asked <= done, "not in the layout: %s" % sorted(asked - done)
     return bytes(out)
 
 
@@ -294,13 +302,17 @@ def main():
         if a == "--picture":
             name, path = sys.argv[i + 1].split("=", 1)
             swaps[name] = path
-    moves = {"banner": {}, "icon": {}}
+    changes = {part: {"--place": {}, "--size": {}, "--wide": set()} for part in ("banner", "icon")}
     for i, a in enumerate(sys.argv):
-        if a == "--place":
-            name, where = sys.argv[i + 1].split("=", 1)
+        if a in ("--place", "--size"):
+            name, two = sys.argv[i + 1].split("=", 1)
             which, pane = name.split(":", 1)
-            x, y = where.split(",")
-            moves[which][pane] = (float(x), float(y))
+            x, y = two.split(",")
+            changes[which][a][pane] = (float(x), float(y))
+        elif a == "--wide":
+            which, pane = sys.argv[i + 1].split(":", 1)
+            changes[which][a].add(pane)
+    resize = "--resize" in sys.argv
     parts = split(open(template, "rb").read())
     built = {}
     sizes = {}
@@ -311,15 +323,16 @@ def main():
         for path, content in u8_read(archive):
             key = part.split(".")[0] + ":" + path
             if content is not None and key in swaps:
-                content = tplswap.swap(content, swaps[key])
+                content = tplswap.swap(content, swaps[key], resize and part == "banner.bin")
                 used.add(key)
             elif content is not None and path.endswith(".tpl"):
                 sys.exit("the template's texture %s gets no picture: its own would stay in the channel" % key)
-            elif content is not None and path.endswith(".brlyt") and moves[part.split(".")[0]]:
-                content = place(content, moves[part.split(".")[0]])
+            elif content is not None and path.endswith(".brlyt"):
+                c = changes[part.split(".")[0]]
+                content = place(content, c["--place"], c["--size"], c["--wide"])
             entries.append((path, content))
         new = u8_write(entries, end_align=0x20)
-        assert len(new) == len(archive)
+        assert resize or len(new) == len(archive)
         packed = lz77_pack(new)
         assert lz77_unpack(packed) == new
         built[part] = imd5(packed)

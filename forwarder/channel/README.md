@@ -63,10 +63,11 @@ request unless somebody has taken that one before. On a Wii U that is so; on a W
 - **The template** is a channel WAD made from the layout that custom channels have used for years, the Virtual Console's Super Nintendo one (textures
   `SnesBG`, `SnesLogo`, `SnesConL`, `SnesConR`, `SnesIcon1`, `SnesIcon2`). Retro Rewind's two channel WADs are such, and they are what these were packed
   from: `RetroRewind.wad` for the Wii, `RetroRewindVWii.wad` for the Wii U (in Retro Rewind's full download). From the template come the WAD's
-  certificates, ticket and TMD, the loader, and the banner's layout and animations, untouched but for the places of two pictures (`-Place`, below). None of its pictures, its sound or its program is kept.
+  certificates, ticket and TMD, the loader, and the banner's layout and animations, untouched but for the places and sizes of the pictures
+  (below). None of its pictures, its sound or its program is kept.
   The template is not in this repository.
-- **The pictures** (`luminous/`) are made by `make_art.py` from the pack's own menu textures, in exactly the template's sizes; `tplswap.py` puts each into
-  its texture's own header. **The sound** is made by `make_art.py` too (a few sine notes). CTGP Classic's are made by `make_art_classic.py`: the launcher's
+- **The pictures** (`luminous/`) are made by `make_art_luminous.py`: the pack's logo and stars over the packs' PC launcher's mountains (until 2026-12-24 by
+  `make_art.py`, from the pack's menu textures). `tplswap.py` puts each into its texture's own header. **The sound** is made by `make_art.py` too (a few sine notes). CTGP Classic's are made by `make_art_classic.py`: the launcher's
   slate, the menus' bands, the lettering of the pack's boot screen.
 - **The banner file** (content 0) is built by `bnrpack.py`: the template's archives with the new pictures, sound and names.
 - **The WAD** is unpacked and packed by [Sharpii](https://github.com/mogzol/sharpii) 1.7.3, and signed the homebrew way by `truchasign.py`.
@@ -74,12 +75,17 @@ request unless somebody has taken that one before. On a Wii U that is so; on a W
 ```
 python make_art.py --sound-only --out art          (and copy luminous/*.png to art/)
 make -C .. PACK=luminous
-powershell -File pack_channel.ps1 -Template RetroRewind.wad     -Art art -Dol ..\forwarder-luminous.dol -Out "Luminous Launcher Channel (Wii).wad"   -Sharpii <folder> -Place "banner:SnesLogo=0,120 banner:SnesConL=0,20" -Direct
-powershell -File pack_channel.ps1 -Template RetroRewindVWii.wad -Art art -Dol ..\forwarder-luminous.dol -Out "Luminous Launcher Channel (Wii U).wad" -Sharpii <folder> -Place "banner:SnesLogo=0,120 banner:SnesConL=0,20"
+$luminous = @{ Resize = $true
+  Place    = 'banner:SnesBG=0,56 banner:SnesLogo=0,120 banner:SnesConL=0,10 banner:SnesConR=0,-86'
+  PaneSize = 'banner:SnesBG=820,348 banner:SnesLogo=276,128 banner:SnesConL=172,36 banner:SnesConR=128,44'
+  Wide     = 'banner:SnesBG banner:SnesLogo banner:SnesConL banner:SnesConR' }
+.\pack_channel.ps1 -Template RetroRewind.wad     -Art art -Dol ..\forwarder-luminous.dol -Out "Luminous Launcher Channel (Wii).wad"   -Sharpii <folder> @luminous -Direct
+.\pack_channel.ps1 -Template RetroRewindVWii.wad -Art art -Dol ..\forwarder-luminous.dol -Out "Luminous Launcher Channel (Wii U).wad" -Sharpii <folder> @luminous
 ```
 
-`-Place` moves the logo and the picture under it to the middle of the banner (since 2026-12-24). The template has them left and right of it. Two places in the
-layout change, nothing else.
+The lines in the middle (PowerShell) put Luminous Redux's four pictures on one centre line and give them their sizes (since 2026-12-24; the template has them
+left and right of the middle). `-Wide` keeps their proportions on a 16:9 screen, which otherwise stretches the whole banner; the background is therefore wider
+than a 4:3 screen, which shows its middle. The animations are the template's. All pictures of the banner together are a little smaller than the template's.
 
 For CTGP Classic: `make_art_classic.py --sound-only` and `classic/*.png`, `make -C .. PACK=classic`, and for `pack_channel.ps1` also `-Title "CTGP Classic" -Id UCTC`.
 

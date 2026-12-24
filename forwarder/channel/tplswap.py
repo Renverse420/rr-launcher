@@ -44,10 +44,13 @@ def decode(d, w, h, at):
     return im
 
 
-def swap(template, picture_path):
-    """the template texture's bytes with the picture's pixels behind its own header"""
+def swap(template, picture_path, resize=False):
+    """the template texture's bytes with the picture's pixels behind its own header. resize: the picture may have another size, which goes into the header"""
     w, h, at = header(template)
     im = Image.open(picture_path).convert("RGBA")
+    if resize:
+        image_at = struct.unpack(">I", template[struct.unpack(">I", template[8:12])[0]:][:4])[0]
+        return template[:image_at] + struct.pack(">HH", im.height, im.width) + template[image_at + 4:at] + encode(im)
     assert im.size == (w, h), "%s is %d x %d, the template's texture %d x %d" % ((picture_path,) + im.size + (w, h))
     data = encode(im)
     assert len(data) == len(template) - at, (len(data), len(template) - at)

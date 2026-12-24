@@ -8,6 +8,8 @@
 #                        loader for a Wii (138,752 bytes), RetroRewindVWii.wad the one for a Wii U (4,800 bytes); nothing else differs between them
 #   -Art <folder>        bg.png, logo.png, conl.png, conr.png, icon1.png, icon2.png and sound.wav (make_art.py; luminous/ has the pictures)
 #   -Place <list>        panes of the template's layout that go somewhere else, with spaces between: "banner:SnesLogo=0,120 banner:SnesConL=0,20" (bnrpack.py --place)
+#   -PaneSize <list>     the same for their sizes: "banner:SnesLogo=276,128"        -Wide <list>  those that keep their proportions on 16:9: "banner:SnesLogo"
+#   -Resize              the banner's pictures may have other sizes than the template's
 #   -Title, -Id          the channel's name and its four letters (Luminous Launcher, ULUM)
 #   -HardwareAccess      the title may use the hardware's registers (TMD access rights 1). The forwarder doesn't need it
 #   -Direct              no loader: the forwarder itself is the content the channel starts with (content 1; dolboot.py gives it the start a console
@@ -25,7 +27,7 @@
 # A program that lies on 0x81000000..0x8100007F is refused: built with libogc 3 it stops on a console before it has drawn anything (..\Makefile says why).
 param([Parameter(Mandatory = $true)][string]$Template, [string]$Art = '', [Parameter(Mandatory = $true)][string]$Dol,
     [Parameter(Mandatory = $true)][string]$Out, [Parameter(Mandatory = $true)][string]$Sharpii, [string]$Title = 'Luminous Launcher', [string]$Id = 'ULUM',
-    [switch]$HardwareAccess, [switch]$Direct, [string]$KeepBanner = '', [string]$Python = 'python', [string]$Work = '', [string]$Banner = '', [string]$Place = '')
+    [switch]$HardwareAccess, [switch]$Direct, [string]$KeepBanner = '', [string]$Python = 'python', [string]$Work = '', [string]$Banner = '', [string]$Place = '', [string]$PaneSize = '', [string]$Wide = '', [switch]$Resize)
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
 if ($Id -notmatch '^[A-Z0-9]{4}$') { throw 'the id has to be 4 capital letters or digits' }
@@ -58,7 +60,7 @@ function Invoke-Python([string[]]$a) {
     $before = $ErrorActionPreference; $ErrorActionPreference = 'Continue' # (or what the script writes to its error output ends this one before it is shown)
     $said = & $Python -B @a 2>&1 | ForEach-Object { "$_" }; $code = $LASTEXITCODE
     $ErrorActionPreference = $before
-    if ($code -ne 0) { $said | ForEach-Object { "   $_" }; throw "failed: $($a[0])" }
+    if ($code -ne 0) { $said | ForEach-Object { "   $_" }; throw "failed: $($a[0]): $($said -join " | ")" }
     return $said
 }
 function Get-Sha([string]$p) { return (Get-FileHash -LiteralPath $p -Algorithm SHA1).Hash.ToLower() }
@@ -68,6 +70,9 @@ try {
     $pictures = [ordered]@{ 'banner:arc/timg/SnesBG.tpl' = 'bg'; 'banner:arc/timg/SnesLogo.tpl' = 'logo'; 'banner:arc/timg/SnesConL.tpl' = 'conl'; 'banner:arc/timg/SnesConR.tpl' = 'conr'
         'icon:arc/timg/SnesIcon1.tpl' = 'icon1'; 'icon:arc/timg/SnesIcon2.tpl' = 'icon2' }
     $more = @(); foreach ($p in @($Place -split '\s+' | Where-Object { $_ })) { $more += @('--place', $p) }
+    foreach ($p in @($PaneSize -split '\s+' | Where-Object { $_ })) { $more += @('--size', $p) }
+    foreach ($p in @($Wide -split '\s+' | Where-Object { $_ })) { $more += @('--wide', $p) }
+    if ($Resize) { $more += '--resize' }
     foreach ($k in $pictures.Keys) { $more += @('--picture', "$k=$Art\$($pictures[$k]).png") }
     if ($Banner) { "   banner: $(Invoke-Python @("$here\bnrpack.py", '--from', $Banner, "$Work\00000000.app", '--title', $Title))" }
     else { "   banner: $(Invoke-Python (@("$here\bnrpack.py", "$Work\wad\00000000.app", "$Work\00000000.app", '--title', $Title, '--sound', "$Art\sound.wav") + $more))" }
