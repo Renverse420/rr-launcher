@@ -1,4 +1,6 @@
-# Retro Rewind Launcher
+# Luminous and Classic Wii Launcher
+
+The launcher for Wii, Wii U and Dolphin that starts Luminous Redux and CTGP Classic: [what it does, with pictures](#other-pulsar-packs-this-fork). It is a fork of the Retro Rewind Team's [Retro Rewind Launcher](https://github.com/Retro-Rewind-Team/rr-launcher), whose own description comes first:
 
 This is an experimental channel for Wii, Wii U and Dolphin to launch and manage the Retro Rewind Mario Kart Wii distribution. \
 The channel aims to provide three main features:
