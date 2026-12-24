@@ -18,6 +18,27 @@ This style is heavily influenced by existing similar designs such as [YAWM ModWi
 
 This fork can also be built for a Pulsar pack other than Retro Rewind, chosen at build time: `make PACK=luminous` (Luminous Redux) or `make PACK=classic` (CTGP Classic). Without `PACK` it builds the Retro Rewind launcher as upstream has it. It is not a product of the Retro Rewind Team; please don't bring problems with it to them.
 
+The launcher opens with its menu and waits: start the pack, pick the save folder, install its channel, or leave.
+
+| Luminous Redux | CTGP Classic |
+| :---: | :---: |
+| ![The menu, Luminous Redux](assets/pulsar-packs/menu-luminous.jpg) | ![The menu, CTGP Classic](assets/pulsar-packs/menu-classic.jpg) |
+| ![Picking the save folder, Luminous Redux](assets/pulsar-packs/save-folder-luminous.jpg) | ![Picking the save folder, CTGP Classic](assets/pulsar-packs/save-folder-classic.jpg) |
+
+A beta that the game has downloaded is installed into the pack's folder at the next start:
+
+| Luminous Redux | CTGP Classic |
+| :---: | :---: |
+| ![Installing a beta, Luminous Redux](assets/pulsar-packs/install-luminous.jpg) | ![Installing a beta, CTGP Classic](assets/pulsar-packs/install-classic.jpg) |
+
+Its own channel for the Wii Menu, of a Wii or a Wii U, is installed from its menu:
+
+| Luminous Redux | CTGP Classic |
+| :---: | :---: |
+| ![Installing the channel, Luminous Redux](assets/pulsar-packs/channel-question-luminous.jpg) | ![Installing the channel, CTGP Classic](assets/pulsar-packs/channel-question-classic.jpg) |
+| ![The channel on the Wii Menu, Luminous Redux](assets/pulsar-packs/channel-luminous-grid.jpg) | ![The channel on the Wii Menu, CTGP Classic](assets/pulsar-packs/channel-classic-grid.jpg) |
+| ![The channel's banner, Luminous Redux](assets/pulsar-packs/channel-luminous-banner.jpg) | ![The channel's banner, CTGP Classic](assets/pulsar-packs/channel-classic-banner.jpg) |
+
 Changes to the original (2026-12-22), all behind `RRC_PACK_PULSAR` or a pack's own files unless noted:
 
 - `packs/<pack>.h` is included in front of every source file and names the pack's folder, its Riivolution XML, the XML option that starts it, the launcher's own folder and its texts. `packs/<pack>.mk` and `packs/<pack>/` hold the release's folder names, the banner, and the Homebrew Channel's icon and `meta.xml`. A new pack needs those files and nothing else.
