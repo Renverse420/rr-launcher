@@ -76,16 +76,16 @@ request unless somebody has taken that one before. On a Wii U that is so; on a W
 python make_art.py --sound-only --out art          (and copy luminous/*.png to art/)
 make -C .. PACK=luminous
 $luminous = @{ Resize = $true
-  Place    = 'banner:SnesBG=0,56 banner:SnesLogo=0,120 banner:SnesConL=0,10 banner:SnesConR=0,-86'
-  PaneSize = 'banner:SnesBG=820,348 banner:SnesLogo=276,128 banner:SnesConL=172,36 banner:SnesConR=128,44'
+  Place    = 'banner:SnesBG=0,56 banner:SnesLogo=0,120 banner:SnesConL=0,0 banner:SnesConR=0,-86'
+  PaneSize = 'banner:SnesBG=820,348 banner:SnesLogo=292,210 banner:SnesConL=8,8 banner:SnesConR=128,44'
   Wide     = 'banner:SnesBG banner:SnesLogo banner:SnesConL banner:SnesConR' }
 .\pack_channel.ps1 -Template RetroRewind.wad     -Art art -Dol ..\forwarder-luminous.dol -Out "Luminous Launcher Channel (Wii).wad"   -Sharpii <folder> @luminous -Direct
 .\pack_channel.ps1 -Template RetroRewindVWii.wad -Art art -Dol ..\forwarder-luminous.dol -Out "Luminous Launcher Channel (Wii U).wad" -Sharpii <folder> @luminous
 ```
 
-The lines in the middle (PowerShell) put Luminous Redux's four pictures on one centre line and give them their sizes (since 2026-12-24; the template has them
+The lines in the middle (PowerShell) put Luminous Redux's pictures on one centre line and give them their sizes (since 2026-12-24; the template has them
 left and right of the middle). `-Wide` keeps their proportions on a 16:9 screen, which otherwise stretches the whole banner; the background is therefore wider
-than a 4:3 screen, which shows its middle. The animations are the template's. All pictures of the banner together are a little smaller than the template's.
+than a 4:3 screen, which shows its middle. LAUNCHER is part of the logo's picture and moves with it; `conl.png` and `icon2.png` are empty. The animations are the template's. All pictures of the banner together are a little smaller than the template's.
 
 For CTGP Classic: `make_art_classic.py --sound-only` and `classic/*.png`, `make -C .. PACK=classic`, and for `pack_channel.ps1` also `-Title "CTGP Classic" -Id UCTC`.
 

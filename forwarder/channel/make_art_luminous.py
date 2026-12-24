@@ -3,9 +3,9 @@ mountains.   python make_art_luminous.py --logo <logo.png> --scene <scene.png> -
   --logo    LUMINOUS CT PACK with a clear background (WheelWizard/Resources/Packs/luminous-logo.png of the packs' PC launcher)
   --scene   the PC launcher's mountains, 2240 x 1400, without anybody in the sky
   --stars   the pack's stars, from its Title.szs (bg/timg/tt_obi_check_000.tpl)
-The sizes and places below are what pack_channel.ps1 gives the layout (-Place, -Size, -Wide: README.md has the line). The pictures of the banner have true
-proportions: the Wii Menu keeps them on a 4:3 and on a 16:9 screen (-Wide), so bg.png is wider than a 4:3 screen, which shows its middle. The icon's two
-are stretched to 16:9 by the Wii Menu, and are drawn a little narrow, half-way between. The sound is make_art.py's (--sound-only)."""
+The sizes and places below are what pack_channel.ps1 gives the layout (-Place, -PaneSize, -Wide: README.md has the lines). The pictures of the banner have true
+proportions: the Wii Menu keeps them on a 4:3 and on a 16:9 screen (-Wide), so bg.png is wider than a 4:3 screen, which shows its middle. The icon
+is stretched to 16:9 by the Wii Menu, and is drawn a little narrow, half-way between. The sound is make_art.py's (--sound-only)."""
 import argparse
 import os
 
@@ -14,13 +14,15 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 SCREEN = (608, 456)
 WIDE = 4 / 3  # how much wider a 16:9 screen is
 PANES = {  # centre (x to the right, y up) and size in the layout, size of the picture
-    "bg": ((0, 56), (820, 348), (576, 324)),
-    "logo": ((0, 120), (276, 128), (276, 128)),
-    "conl": ((0, 10), (172, 36), (172, 36)),
+    "bg": ((0, 56), (820, 348), (564, 316)),
+    "logo": ((0, 120), (292, 210), (272, 196)),  # LAUNCHER is in it, so that it comes down and floats with the logo; its top is empty (the animation sets its middle)
+    "conl": ((0, 0), (8, 8), (8, 8)),  # nothing: the template's place for a small picture
     "conr": ((0, -86), (128, 44), (128, 44)),
 }
 LOGO_FLOATS = (120, 140)
+LOGO_LINE = 0.955  # the logo's own underline begins below this part of its height: LAUNCHER goes there instead
 LINE, TAB, TAB_HALF, SLOPE = -76, -58, 88, 16  # the white line's height at the sides and over the stars, the tab's half width, its slopes
+WORD_GAP = 4  # between CT PACK's glow and LAUNCHER
 BIG = 4  # drawn this much larger, then scaled down
 
 
@@ -51,7 +53,7 @@ def gradient(size, top, bottom):
     return g.resize(size)
 
 
-def word(text, size, height):
+def word(text, size, height, space=2.6):
     """LAUNCHER in the manner of the logo's CT PACK: slanted, white below and blue above, a dark edge"""
     w, h = size[0] * BIG, size[1] * BIG
     font = ImageFont.truetype("seguibl.ttf", round(height * BIG * 1.38))
@@ -60,7 +62,7 @@ def word(text, size, height):
     x = w // 2
     for c in text:  # a little space between the letters
         d.text((x, h // 2), c, font=font, fill=255, anchor="lm")
-        x += d.textlength(c, font=font) + 2.6 * BIG
+        x += d.textlength(c, font=font) + space * BIG
     slant = 0.20
     mask = mask.transform(mask.size, Image.AFFINE, (1, slant, -slant * h / 2, 0, 1, 0), Image.BICUBIC)
     box = mask.getbbox()
@@ -76,6 +78,26 @@ def word(text, size, height):
     out = Image.composite(Image.merge("RGBA", g.split()[:3] + (mask.point(lambda v: 255 if v else 0),)), out, mask)
     out.putalpha(Image.eval(edge, lambda v: v))
     return shadow(out.resize(size, Image.LANCZOS), 2.5, 1.1)
+
+
+def logo_with_word(logo, size):
+    """the logo without its underline, LAUNCHER right under CT PACK, the two at the bottom of the picture"""
+    k = 4
+    w, h = size[0] * k, size[1] * k
+    logo = logo.crop(logo.getchannel("A").point(lambda v: 255 if v > 24 else 0).getbbox())
+    logo = logo.crop((0, 0, logo.width, round(logo.height * LOGO_LINE)))
+    logo = logo.crop(logo.getchannel("A").point(lambda v: 255 if v > 24 else 0).getbbox())
+    logo = logo.resize((w - 2 * k, round(logo.height * (w - 2 * k) / logo.width)), Image.LANCZOS)
+    launcher = word("LAUNCHER", (w // BIG, 60), 28, 1.8)
+    launcher = launcher.resize((launcher.width * BIG, launcher.height * BIG), Image.LANCZOS) if BIG != 1 else launcher
+    seen = launcher.getchannel("A").point(lambda v: 255 if v > 200 else 0).getbbox()
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    top = h - 3 * k - (seen[3] - seen[1])  # where LAUNCHER's letters begin
+    out.alpha_composite(logo, (k, top - WORD_GAP * k - logo.height))
+    layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    layer.paste(launcher, ((w - seen[0] - seen[2]) // 2, top - seen[1]))
+    out.alpha_composite(layer)
+    return out.resize(size, Image.LANCZOS)
 
 
 def scene_part(scene, size, box):
@@ -157,11 +179,10 @@ def main():
     a = a.parse_args()
     logo, scene, stars = Image.open(a.logo).convert("RGBA"), Image.open(a.scene), Image.open(a.stars).convert("RGBA")
     assert scene.size == (2240, 1400), scene.size
-    pictures = {"bg": background(scene), "logo": fit(logo, PANES["logo"][2], 1), "conl": word("LAUNCHER", PANES["conl"][2], 20),
+    pictures = {"bg": background(scene), "logo": logo_with_word(logo, PANES["logo"][2]), "conl": Image.new("RGBA", PANES["conl"][2], (0, 0, 0, 0)),
                 "conr": shadow(fit(stars, PANES["conr"][2], 3), 2, 1.2)}
-    large = word("LAUNCHER", (172 * 3, 36 * 3), 60)
-    pictures["icon1"] = icon(scene, (128, 96), [(logo, 0.49, 128, 62)])
-    pictures["icon2"] = icon(scene, (120, 88), [(large, 0.40, 122, 40), (stars, 0.70, 84, 28)])
+    pictures["icon1"] = icon(scene, (128, 96), [(logo, 0.49, 132, 68)])
+    pictures["icon2"] = Image.new("RGBA", (120, 88), (0, 0, 0, 0))  # the template fades it in over icon1: nothing, so the icon is always the logo
     os.makedirs(a.out, exist_ok=True)
     for name, p in pictures.items():
         p.save(os.path.join(a.out, name + ".png"))
