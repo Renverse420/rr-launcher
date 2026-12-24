@@ -5,7 +5,9 @@
         own: what it makes, unpacked again, has to be the archive)
   python bnrpack.py <template 00000000.app> <out.app> --title <name> --sound <x.wav> [--picture banner:arc/timg/Name.tpl=<x.png>] ...
         the template's own archives with new pictures in the named textures (tplswap.py: each texture's own header stays, so a picture has to have
-        its texture's size), a new sound and new names. Nothing is added to the archives and nothing left out; layout and animations stay as they are
+        its texture's size), a new sound and new names. Nothing is added to the archives and nothing left out; layout and animations stay as they are,
+        but for:
+        --place banner:<pane>=<x>,<y>: the pane of that name in the layout goes to this place (0,0 is the middle, y goes up); nothing else of the layout changes
   python bnrpack.py --from <another channel's 00000000.app> <out.app> --title <name>
         that channel's banner, icon and sound as they are (layout, animations, pictures, sound: their bytes are taken over), with new names. Each
         part's MD5 and archive are checked first
@@ -256,6 +258,27 @@ def take_over(source, out, title):
           source.replace("\\", "/").split("/")[-1], sound_plain, sound[32:36].decode("latin-1").strip(), sorted(set(n for n in names if n))))
 
 
+def place(brlyt, moves):
+    """a layout with the panes in moves (name -> (x, y)) moved there: two numbers of each pane change, no length does"""
+    assert brlyt[:4] == b"RLYT", "not a layout"
+    size, hsize, count = struct.unpack(">IHH", brlyt[8:16])
+    out = bytearray(brlyt)
+    at = hsize
+    done = set()
+    for _ in range(count):
+        tag, length = struct.unpack(">4sI", brlyt[at:at + 8])
+        if tag in (b"pan1", b"pic1", b"txt1", b"wnd1", b"bnd1"):
+            name = brlyt[at + 12:at + 28].split(b"\0")[0].decode("latin-1")
+            if name in moves:
+                assert name not in done, "two panes are called " + name
+                struct.pack_into(">ff", out, at + 36, *moves[name])
+                done.add(name)
+        at += length
+    assert at == size == len(brlyt), "the layout's sections don't add up"
+    assert done == set(moves), "not in the layout: %s" % sorted(set(moves) - done)
+    return bytes(out)
+
+
 def main():
     if sys.argv[1] == "--check":
         sys.exit(0 if check(sys.argv[2]) else 1)
@@ -271,6 +294,13 @@ def main():
         if a == "--picture":
             name, path = sys.argv[i + 1].split("=", 1)
             swaps[name] = path
+    moves = {"banner": {}, "icon": {}}
+    for i, a in enumerate(sys.argv):
+        if a == "--place":
+            name, where = sys.argv[i + 1].split("=", 1)
+            which, pane = name.split(":", 1)
+            x, y = where.split(",")
+            moves[which][pane] = (float(x), float(y))
     parts = split(open(template, "rb").read())
     built = {}
     sizes = {}
@@ -285,6 +315,8 @@ def main():
                 used.add(key)
             elif content is not None and path.endswith(".tpl"):
                 sys.exit("the template's texture %s gets no picture: its own would stay in the channel" % key)
+            elif content is not None and path.endswith(".brlyt") and moves[part.split(".")[0]]:
+                content = place(content, moves[part.split(".")[0]])
             entries.append((path, content))
         new = u8_write(entries, end_align=0x20)
         assert len(new) == len(archive)

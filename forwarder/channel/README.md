@@ -63,7 +63,7 @@ request unless somebody has taken that one before. On a Wii U that is so; on a W
 - **The template** is a channel WAD made from the layout that custom channels have used for years, the Virtual Console's Super Nintendo one (textures
   `SnesBG`, `SnesLogo`, `SnesConL`, `SnesConR`, `SnesIcon1`, `SnesIcon2`). Retro Rewind's two channel WADs are such, and they are what these were packed
   from: `RetroRewind.wad` for the Wii, `RetroRewindVWii.wad` for the Wii U (in Retro Rewind's full download). From the template come the WAD's
-  certificates, ticket and TMD, the loader, and the banner's layout and animations, all untouched. None of its pictures, its sound or its program is kept.
+  certificates, ticket and TMD, the loader, and the banner's layout and animations, untouched but for the places of two pictures (`-Place`, below). None of its pictures, its sound or its program is kept.
   The template is not in this repository.
 - **The pictures** (`luminous/`) are made by `make_art.py` from the pack's own menu textures, in exactly the template's sizes; `tplswap.py` puts each into
   its texture's own header. **The sound** is made by `make_art.py` too (a few sine notes). CTGP Classic's are made by `make_art_classic.py`: the launcher's
@@ -74,9 +74,12 @@ request unless somebody has taken that one before. On a Wii U that is so; on a W
 ```
 python make_art.py --sound-only --out art          (and copy luminous/*.png to art/)
 make -C .. PACK=luminous
-powershell -File pack_channel.ps1 -Template RetroRewind.wad     -Art art -Dol ..\forwarder-luminous.dol -Out "Luminous Launcher Channel (Wii).wad"   -Sharpii <folder> -Direct
-powershell -File pack_channel.ps1 -Template RetroRewindVWii.wad -Art art -Dol ..\forwarder-luminous.dol -Out "Luminous Launcher Channel (Wii U).wad" -Sharpii <folder>
+powershell -File pack_channel.ps1 -Template RetroRewind.wad     -Art art -Dol ..\forwarder-luminous.dol -Out "Luminous Launcher Channel (Wii).wad"   -Sharpii <folder> -Place "banner:SnesLogo=0,120 banner:SnesConL=0,20" -Direct
+powershell -File pack_channel.ps1 -Template RetroRewindVWii.wad -Art art -Dol ..\forwarder-luminous.dol -Out "Luminous Launcher Channel (Wii U).wad" -Sharpii <folder> -Place "banner:SnesLogo=0,120 banner:SnesConL=0,20"
 ```
+
+`-Place` moves the logo and the picture under it to the middle of the banner (since 2026-12-24). The template has them left and right of it. Two places in the
+layout change, nothing else.
 
 For CTGP Classic: `make_art_classic.py --sound-only` and `classic/*.png`, `make -C .. PACK=classic`, and for `pack_channel.ps1` also `-Title "CTGP Classic" -Id UCTC`.
 
